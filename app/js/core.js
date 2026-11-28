@@ -1,199 +1,319 @@
+/* Ядро «Хвостика» (v3, 28.11.2026): тамагочи-путешествие. Только чистые функции: питомец на входе — новый питомец на выходе.
+   «Полезных дел» нет. Питомец не умирает и не болеет: при низких значениях он просит еды или сна. */
 (function (root) {
   'use strict';
 
-  const TRIP_HOURS = 8;
-  const INTRO_TRIP_SECONDS = 60;
-  const HOME_CITY_ID = 'moscow';
-  const HOUR = 60 * 60 * 1000;
-
-  const TASKS = [
-    { id: 'walk', focus: 'movement', cat: 'Выйти на 10 минут', dog: 'Погулять со мной 10 минут' },
-    { id: 'water', focus: 'water', cat: 'Выпить стакан воды', dog: 'Выпить стакан воды' },
-    { id: 'breath', focus: 'calm', cat: 'Сделать три спокойных вдоха', dog: 'Сделать три спокойных вдоха' },
-    { id: 'tea', focus: 'calm', cityId: 'tula', cat: 'Заварить чай и спокойно выпить', dog: 'Заварить чай и спокойно выпить' },
-  ];
-
-  const FOCUS = [
-    { id: 'movement', label: 'Движение', taskId: 'walk' },
-    { id: 'water', label: 'Вода', taskId: 'water' },
-    { id: 'calm', label: 'Спокойствие', taskId: 'breath' },
-  ];
-
+  const MINUTE = 60 * 1000;
+  const HOUR = 60 * MINUTE;
   const SPECIES = ['cat', 'dog'];
+  const HOME_CITY_ID = 'moscow';
+  const FIRST_TRIP_SECONDS = 60;
+  const MIN_TRIP_MINUTES = 30;
+  const MAX_TRIP_MINUTES = 480;
+  const NAP_MINUTES = 20;
+  const NIGHT = { from: 22, to: 7 };
+  // Изменение за час: бодрствует / спит.
+  const RATE = {
+    satiety: { awake: -100 / 12, asleep: -100 / 24 },
+    energy: { awake: -5, asleep: 14, nap: 150 },
+    mood: { awake: -2, asleep: 0 },
+  };
+  const FLOOR = { satiety: 0, energy: 10, mood: 20 };
+  const LIMIT = { hungry: 35, sleepy: 30, bored: 35, full: 95, fresh: 85, travelSatiety: 25, travelEnergy: 20, strokesPerHour: 5 };
 
-  function newPet(opts) {
+  // Настоящая дорога по порядку: М-2 от Тулы до Москвы и М-8 до Ярославля. Координаты — центры городов (OpenStreetMap).
+  const ROAD = [
+    { id: 'tula', lat: 54.1930321, lon: 37.61754 },
+    { id: 'serpukhov', lat: 54.9155247, lon: 37.4195533 },
+    { id: 'moscow', lat: 55.7535908, lon: 37.6215013 },
+    { id: 'sergiev-posad', lat: 56.3153284, lon: 38.1359898 },
+    { id: 'pereslavl', lat: 56.7367178, lon: 38.8462714 },
+    { id: 'rostov', lat: 57.1860076, lon: 39.4249825 },
+    { id: 'yaroslavl', lat: 57.6263877, lon: 39.8933705 },
+  ];
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const copy = (pet, patch) => Object.assign({}, pet, patch);
+  const localHour = (time) => new Date(time).getHours();
+  const isNightHour = (hour) => hour >= NIGHT.from || hour < NIGHT.to;
+  const findCity = (cities, id) => cities.find((city) => city.id === id) || null;
+  const isOpen = (cities, id) => id === HOME_CITY_ID || Boolean(findCity(cities, id)?.проверено);
+
+  function newPet(opts, now = Date.now()) {
     const name = String((opts && opts.name) || '').trim().slice(0, 20);
-    const species = SPECIES.includes(opts && opts.species) ? opts.species : 'cat';
     if (!name) throw new Error('Нужно имя питомца');
     return {
-      name,
-      species,
-      color: (opts && opts.color) || 'ginger',
-      introSeen: false,
-      introDone: false,
-      care: null,
-      trip: null,
-      postcards: [],
-      visited: [],
-      wish: [],
+      v: 3, name,
+      species: SPECIES.includes(opts.species) ? opts.species : 'cat',
+      color: opts.color || 'ginger',
+      introSeen: false, firstTripDone: false,
+      satiety: 60, energy: 90, mood: 70, updatedAt: now, napUntil: null,
+      strokes: { since: now, count: 0 },
+      location: HOME_CITY_ID, trip: null, arrival: null, scene: null,
+      souvenirs: [], visited: [], seen: [],
     };
   }
 
-  function normalizePet(pet) {
-    return Object.assign({}, pet, {
-      introSeen: pet.introSeen !== false,
-      introDone: Boolean(pet.introDone || pet.postcards?.length || pet.visited?.length),
-      care: pet.care && typeof pet.care === 'object' ? pet.care : null,
-      trip: pet.trip || null,
-      postcards: Array.isArray(pet.postcards) ? pet.postcards : [],
-      visited: Array.isArray(pet.visited) ? pet.visited : [],
-      wish: Array.isArray(pet.wish) ? pet.wish : [],
+  // Сохранения прошлых версий (с «делами» и открытками) переводятся без потери имени, поездки и открыток.
+  function migrate(old, now) {
+    const base = newPet(old, now);
+    const cards = Array.isArray(old.postcards) ? old.postcards : [];
+    const visited = Array.isArray(old.visited) ? old.visited.slice() : [];
+    const lastCity = cards[0]?.cityId || HOME_CITY_ID;
+    const location = old.trip?.fromCityId || lastCity;
+    const trip = old.trip ? {
+      from: location, to: old.trip.cityId,
+      startedAt: old.trip.startedAt ?? now, arriveAt: old.trip.returnAt ?? now,
+      km: 0, kind: old.trip.kind === 'intro' ? 'first' : 'road', noteSeen: false,
+    } : null;
+    const onRoad = ROAD.some((point) => point.id === location);
+    const arrival = !trip && location !== HOME_CITY_ID && onRoad ? {
+      cityId: location, at: now,
+      stage: old.arrival && old.arrival.answered === false ? 'call' : 'choose',
+    } : null;
+    const souvenirs = [];
+    cards.forEach((card) => {
+      const id = `${card.cityId}-postcard`;
+      if (!souvenirs.some((item) => item.id === id)) {
+        souvenirs.push({ id, cityId: card.cityId, name: 'Открытка', at: card.date ?? now });
+      }
+    });
+    return copy(base, {
+      introSeen: Boolean(old.introSeen || old.introDone || cards.length || visited.length),
+      firstTripDone: Boolean(cards.length || visited.length || trip),
+      satiety: 60, energy: 75, mood: 75, location, trip, arrival, souvenirs, visited,
     });
   }
 
-  function seeIntro(pet) {
-    return pet.introSeen ? pet : { ...pet, introSeen: true };
+  function normalizePet(raw, now = Date.now()) {
+    if (raw.v !== 3) return migrate(raw, now);
+    const base = newPet(raw, raw.updatedAt ?? now);
+    const pet = Object.assign(base, raw);
+    ['souvenirs', 'visited', 'seen'].forEach((key) => { if (!Array.isArray(pet[key])) pet[key] = []; });
+    ['satiety', 'energy', 'mood'].forEach((key) => {
+      pet[key] = Number.isFinite(pet[key]) ? clamp(pet[key], FLOOR[key], 100) : 70;
+    });
+    return pet;
   }
 
-  function careForDay(pet, dayKey) {
-    return pet.care?.dayKey === dayKey ? pet.care : null;
+  function isAsleep(pet, now, hourOf = localHour) {
+    return Boolean(pet.napUntil && pet.napUntil > now) || (!pet.trip && isNightHour(hourOf(now)));
   }
 
-  function chooseCare(pet, focusId, dayKey, taskId) {
-    const focus = FOCUS.find((item) => item.id === focusId);
-    if (!focus) throw new Error('Нет такого направления: ' + focusId);
-    const task = TASKS.find((item) => item.id === (taskId ?? focus.taskId) && item.focus === focusId);
-    if (!task) throw new Error('Нет такого дела для направления: ' + focusId);
-    const current = careForDay(pet, dayKey);
-    if (current?.done) return { pet, changed: false };
-    if (current?.taskId === task.id) return { pet, changed: false };
+  // Прошедшее время превращается в голод, усталость и настроение. Дольше четырёх суток не копим.
+  function tick(pet, now, hourOf = localHour) {
+    if (!(now > pet.updatedAt)) return copy(pet, { updatedAt: now });
+    let time = Math.max(pet.updatedAt, now - 96 * HOUR);
+    let { satiety, energy, mood } = pet;
+    while (time < now) {
+      const nap = Boolean(pet.napUntil && pet.napUntil > time);
+      const end = Math.min(now, time + 15 * MINUTE, nap ? pet.napUntil : Infinity);
+      const hours = (end - time) / HOUR;
+      const asleep = nap || isNightHour(hourOf(time));
+      const state = asleep ? 'asleep' : 'awake';
+      satiety = clamp(satiety + RATE.satiety[state] * hours, FLOOR.satiety, 100);
+      energy = clamp(energy + (nap ? RATE.energy.nap : RATE.energy[state]) * hours, FLOOR.energy, 100);
+      mood = clamp(mood + RATE.mood[state] * hours, FLOOR.mood, 100);
+      time = end;
+    }
+    return copy(pet, { satiety, energy, mood, updatedAt: now, napUntil: pet.napUntil > now ? pet.napUntil : null });
+  }
+
+  function needs(pet) {
+    const list = [];
+    if (pet.satiety < LIMIT.hungry) list.push('hungry');
+    if (pet.energy < LIMIT.sleepy) list.push('sleepy');
+    if (pet.mood < LIMIT.bored) list.push('bored');
+    return list;
+  }
+
+  // Какую реплику о самочувствии сказать сейчас (ключ в story.voice).
+  function feeling(pet, now, hourOf = localHour) {
+    return isAsleep(pet, now, hourOf) ? 'asleep' : needs(pet)[0] || 'fine';
+  }
+
+  function stateOf(pet) {
+    if (!pet.introSeen) return 'intro';
+    if (pet.trip) return 'trip';
+    if (pet.scene) return 'scene';
+    if (pet.arrival) return pet.arrival.stage;
+    return 'free';
+  }
+
+  const seeIntro = (pet) => copy(pet, { introSeen: true });
+
+  function routeStops(fromId, toId) {
+    const from = ROAD.findIndex((point) => point.id === fromId);
+    const to = ROAD.findIndex((point) => point.id === toId);
+    if (from === -1 || to === -1 || from === to) return [fromId, toId];
+    const stops = ROAD.slice(Math.min(from, to), Math.max(from, to) + 1).map((point) => point.id);
+    return from < to ? stops : stops.reverse();
+  }
+
+  function coordinates(id, cities) {
+    return ROAD.find((point) => point.id === id) || findCity(cities, id)?.coordinates || null;
+  }
+
+  function distanceKm(a, b) {
+    const rad = (degrees) => degrees * Math.PI / 180;
+    const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2
+      + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h)));
+  }
+
+  // Сумма прямых отрезков между опорными городами дороги (не точный километраж полотна).
+  function routeKm(fromId, toId, cities) {
+    const points = routeStops(fromId, toId).map((id) => coordinates(id, cities));
+    if (points.some((point) => !point)) return 0;
+    return Math.round(points.slice(1).reduce((sum, point, i) => sum + distanceKm(points[i], point), 0));
+  }
+
+  const tripMinutes = (km) => clamp(Math.round(km), MIN_TRIP_MINUTES, MAX_TRIP_MINUTES);
+
+  // reason: trip | closed | here | nap | hungry | tired
+  function canTravel(pet, toId, cities, now = Date.now()) {
+    let reason = '';
+    if (pet.trip) reason = 'trip';
+    else if (!isOpen(cities, toId)) reason = 'closed';
+    else if (toId === pet.location) reason = 'here';
+    else if (pet.firstTripDone) {
+      if (pet.napUntil && pet.napUntil > now) reason = 'nap';
+      else if (pet.satiety < LIMIT.travelSatiety) reason = 'hungry';
+      else if (pet.energy < LIMIT.travelEnergy) reason = 'tired';
+    }
+    return { ok: !reason, reason };
+  }
+
+  function startTrip(pet, toId, cities, now) {
+    const check = canTravel(pet, toId, cities, now);
+    if (!check.ok) throw new Error('Нельзя выехать: ' + check.reason);
+    const km = routeKm(pet.location, toId, cities);
+    const first = !pet.firstTripDone;
+    const duration = first ? FIRST_TRIP_SECONDS * 1000 : tripMinutes(km) * MINUTE;
+    return copy(pet, {
+      introSeen: true, arrival: null, scene: null, napUntil: null,
+      mood: clamp(pet.mood + 5, FLOOR.mood, 100),
+      trip: { from: pet.location, to: toId, startedAt: now, arriveAt: now + duration, km, kind: first ? 'first' : 'road', noteSeen: false },
+    });
+  }
+
+  function progress(pet, now) {
+    if (!pet.trip) return 0;
+    const total = pet.trip.arriveAt - pet.trip.startedAt;
+    return total > 0 ? clamp((now - pet.trip.startedAt) / total, 0, 1) : 1;
+  }
+
+  // Весточка с дороги: один раз за поездку, ближе к середине. В первой минутной поездке её нет.
+  function roadNoteDue(pet, now) {
+    return Boolean(pet.trip && pet.trip.kind !== 'first' && !pet.trip.noteSeen && progress(pet, now) >= 0.45);
+  }
+  const markRoadNote = (pet) => (pet.trip ? copy(pet, { trip: copy(pet.trip, { noteSeen: true }) }) : pet);
+
+  function arrive(pet, now) {
+    if (!pet.trip || now < pet.trip.arriveAt) return { pet, arrived: false };
+    const to = pet.trip.to;
     return {
-      pet: Object.assign({}, pet, {
-        care: { dayKey, focus: focusId, taskId: task.id, done: false, tripUsed: false },
+      arrived: true,
+      pet: copy(pet, {
+        location: to, trip: null, firstTripDone: true,
+        satiety: clamp(pet.satiety - 20, FLOOR.satiety, 100),
+        energy: clamp(pet.energy - 10, FLOOR.energy, 100),
+        visited: to === HOME_CITY_ID || pet.visited.includes(to) ? pet.visited : pet.visited.concat(to),
+        arrival: to === HOME_CITY_ID ? null : { cityId: to, stage: 'call', at: now },
       }),
+    };
+  }
+
+  function answerCall(pet) {
+    return pet.arrival?.stage === 'call' ? copy(pet, { arrival: copy(pet.arrival, { stage: 'choose' }) }) : pet;
+  }
+
+  // Три угощения: миска и два местных. В дороге — домашние из рюкзака.
+  function treatsFor(story, pet) {
+    const place = pet.trip ? HOME_CITY_ID : pet.location;
+    return [story.treats.bowl].concat(story.treats[place] || story.treats[HOME_CITY_ID]);
+  }
+
+  // result: love | ok | plain | full
+  function feed(pet, treat, now) {
+    if (pet.satiety >= LIMIT.full) return { pet, result: 'full' };
+    const result = !treat.loves ? 'plain' : treat.loves === pet.species ? 'love' : 'ok';
+    return {
+      result,
+      pet: copy(pet, {
+        satiety: clamp(pet.satiety + (result === 'plain' ? 45 : 35), FLOOR.satiety, 100),
+        mood: clamp(pet.mood + { love: 12, ok: 3, plain: 0 }[result], FLOOR.mood, 100),
+        napUntil: pet.napUntil && pet.napUntil > now ? null : pet.napUntil,
+      }),
+    };
+  }
+
+  // zone: head | back | belly. Пять поглаживаний в час радуют, дальше питомец разомлел.
+  function stroke(pet, zone, now) {
+    const fresh = now - pet.strokes.since >= HOUR;
+    const count = fresh ? 1 : pet.strokes.count + 1;
+    const strokes = { since: fresh ? now : pet.strokes.since, count };
+    if (count > LIMIT.strokesPerHour) return { pet: copy(pet, { strokes }), reaction: 'much' };
+    const safe = ['head', 'back', 'belly'].includes(zone) ? zone : 'head';
+    return { reaction: safe, pet: copy(pet, { strokes, mood: clamp(pet.mood + 4, FLOOR.mood, 100) }) };
+  }
+
+  // reason: trip | fresh
+  function rest(pet, now) {
+    if (pet.trip) return { pet, ok: false, reason: 'trip' };
+    if (pet.energy >= LIMIT.fresh) return { pet, ok: false, reason: 'fresh' };
+    return { ok: true, reason: '', pet: copy(pet, { napUntil: now + NAP_MINUTES * MINUTE }) };
+  }
+  const wake = (pet) => copy(pet, { napUntil: null });
+
+  function activitiesFor(story, pet) {
+    const city = pet.arrival?.cityId || pet.location;
+    return (story.activities[city] || []).map((item) => Object.assign({}, item, { done: pet.seen.includes(item.id) }));
+  }
+
+  function findActivity(story, activityId) {
+    return Object.values(story.activities).flat().find((item) => item.id === activityId) || null;
+  }
+
+  // Занятие в городе: сцена-рассказ, сувенир в дневник, питомец радостнее, но проголодался.
+  function doActivity(pet, activityId, story, now) {
+    if (pet.arrival?.stage !== 'choose') return { pet, changed: false };
+    const cityId = pet.arrival.cityId;
+    const activity = (story.activities[cityId] || []).find((item) => item.id === activityId);
+    if (!activity) return { pet, changed: false };
+    const has = pet.souvenirs.some((item) => item.id === activity.souvenir.id);
+    return {
       changed: true,
-    };
-  }
-
-  function doTask(pet, taskId, dayKey) {
-    const task = TASKS.find((item) => item.id === taskId);
-    if (!task) throw new Error('Нет такого дела: ' + taskId);
-    if (pet.trip) return { pet, changed: false };
-    const current = careForDay(pet, dayKey);
-    if (current?.done || (current && current.taskId !== taskId)) return { pet, changed: false };
-    return {
-      pet: Object.assign({}, pet, {
-        care: {
-          dayKey,
-          focus: task.focus,
-          taskId,
-          done: true,
-          tripUsed: false,
-        },
+      pet: copy(pet, {
+        arrival: null,
+        scene: { activityId, cityId },
+        seen: pet.seen.includes(activityId) ? pet.seen : pet.seen.concat(activityId),
+        souvenirs: has ? pet.souvenirs
+          : [{ id: activity.souvenir.id, cityId, name: activity.souvenir.name, at: now }].concat(pet.souvenirs),
+        mood: clamp(pet.mood + 15, FLOOR.mood, 100),
+        energy: clamp(pet.energy - 8, FLOOR.energy, 100),
+        satiety: clamp(pet.satiety - 10, FLOOR.satiety, 100),
       }),
-      changed: true,
     };
   }
+  const closeScene = (pet) => copy(pet, { scene: null });
 
-  function findCity(cities, cityId) {
-    return cities.find((c) => c.id === cityId) || null;
-  }
-
-  function isIntro(pet) {
-    return !pet.introDone && pet.postcards.length === 0 && pet.visited.length === 0;
-  }
-
-  function currentCityId(pet) {
-    return pet.postcards[0]?.cityId ?? HOME_CITY_ID;
-  }
-
-  function canStartTrip(pet, cityId, cities, dayKey) {
-    if (pet.trip) return { ok: false, reason: 'Питомец уже в пути' };
-    if (!cityId) return { ok: false, reason: 'Выбери город на карте' };
-    if (cityId === currentCityId(pet)) return { ok: false, reason: 'Питомец уже здесь' };
-    const city = findCity(cities, cityId);
-    if (!city) return { ok: false, reason: 'Такого города нет' };
-    if (city.проверено === false) return { ok: false, reason: 'Этот город ещё готовим' };
-    if (isIntro(pet)) return { ok: true, reason: '', kind: 'intro' };
-    const care = careForDay(pet, dayKey);
-    if (!care?.done) return { ok: false, reason: 'Сначала сделай одно дело для себя' };
-    if (care.tripUsed) return { ok: false, reason: 'Сегодняшняя поездка уже была' };
-    return { ok: true, reason: '', kind: 'care' };
-  }
-
-  function startTrip(pet, cityId, cities, now, dayKey) {
-    const check = canStartTrip(pet, cityId, cities, dayKey);
-    if (!check.ok) throw new Error(check.reason);
-    const intro = check.kind === 'intro';
-    return Object.assign({}, pet, {
-      care: intro ? pet.care : Object.assign({}, pet.care, { tripUsed: true }),
-      trip: {
-        cityId,
-        fromCityId: currentCityId(pet),
-        startedAt: now,
-        returnAt: now + (intro ? INTRO_TRIP_SECONDS * 1000 : TRIP_HOURS * HOUR),
-        kind: check.kind,
-      },
-    });
-  }
-
-  function finishTrip(pet, cities, now, postcardId) {
-    if (!pet.trip || now < pet.trip.returnAt) return { pet, postcard: null };
-    const city = findCity(cities, pet.trip.cityId);
-    const postcard = {
-      id: postcardId,
-      cityId: pet.trip.cityId,
-      date: now,
-      answered: false,
-      correct: null,
-    };
-    const visited = pet.visited.includes(city.id) ? pet.visited : pet.visited.concat(city.id);
-    return {
-      pet: Object.assign({}, pet, {
-        introDone: true,
-        trip: null,
-        visited,
-        postcards: [postcard].concat(pet.postcards),
-      }),
-      postcard,
-    };
-  }
-
-  function answerQuiz(pet, postcardId, optionIndex, cities) {
-    const card = pet.postcards.find((p) => p.id === postcardId);
-    if (!card) throw new Error('Открытки нет');
-    if (card.answered) return { pet, correct: card.correct, already: true };
-    const city = findCity(cities, card.cityId);
-    const correct = optionIndex === city.quiz.correct;
-    const postcards = pet.postcards.map((p) =>
-      p.id === postcardId ? Object.assign({}, p, { answered: true, correct }) : p);
-    return {
-      pet: Object.assign({}, pet, { postcards }),
-      correct,
-      already: false,
-    };
-  }
-
-  function toggleWish(pet, cityId) {
-    const has = pet.wish.includes(cityId);
-    return Object.assign({}, pet, {
-      wish: has ? pet.wish.filter((id) => id !== cityId) : pet.wish.concat(cityId),
-    });
+  function sceneLines(activity, species) {
+    return activity.lines.map((line) => (typeof line === 'string' ? line : line[species]));
   }
 
   function passport(pet, cities) {
     const routes = {};
-    cities.forEach((c) => {
-      (c.routes || []).forEach((r) => {
-        routes[r] = routes[r] || { name: r, done: 0, total: 0 };
-        routes[r].total += 1;
-        if (pet.visited.includes(c.id)) routes[r].done += 1;
-      });
-    });
+    const open = cities.filter((city) => city.проверено);
+    open.forEach((city) => (city.routes || []).forEach((name) => {
+      routes[name] = routes[name] || { name, done: 0, total: 0 };
+      routes[name].total += 1;
+      if (pet.visited.includes(city.id)) routes[name].done += 1;
+    }));
     return {
-      visitedCount: pet.visited.length,
-      total: cities.length,
-      knowledgeCount: pet.postcards.filter((card) => card.answered && card.correct).length,
+      visitedCount: open.filter((city) => pet.visited.includes(city.id)).length,
+      total: open.length,
+      souvenirCount: pet.souvenirs.length,
       routes: Object.values(routes),
     };
   }
@@ -219,9 +339,11 @@
   }
 
   const api = {
-    TRIP_HOURS, INTRO_TRIP_SECONDS, HOME_CITY_ID, TASKS, FOCUS, SPECIES,
-    newPet, normalizePet, seeIntro, currentCityId, careForDay, chooseCare, doTask, canStartTrip, startTrip, finishTrip,
-    answerQuiz, toggleWish, passport, encodeGuest, decodeGuest, findCity,
+    SPECIES, HOME_CITY_ID, FIRST_TRIP_SECONDS, NAP_MINUTES, LIMIT, ROAD,
+    newPet, normalizePet, seeIntro, tick, isAsleep, needs, feeling, stateOf,
+    findCity, isOpen, routeStops, routeKm, tripMinutes, canTravel, startTrip, progress, roadNoteDue, markRoadNote,
+    arrive, answerCall, treatsFor, feed, stroke, rest, wake, activitiesFor, findActivity, doActivity, closeScene,
+    sceneLines, passport, encodeGuest, decodeGuest,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

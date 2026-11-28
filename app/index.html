@@ -8,39 +8,34 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file:; media-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Хвостик</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=20261128-scenario2">
-  <link rel="stylesheet" href="css/pet.css?v=20261128-live">
-  <script defer src="../data/cities.js?v=20261127-audit"></script>
-  <script defer src="js/core.js?v=20261128-scenario2"></script>
-  <script defer src="js/phrases.js?v=20261127-5"></script>
-  <script defer src="js/pet-anim.js?v=20261128-scenario2"></script>
-  <script defer src="js/videos.js?v=20261127-5"></script>
-  <script defer src="js/map.js?v=20261127-5"></script>
-  <script defer src="js/map-detail.js?v=20261127-route"></script>
-  <script defer src="js/route-map.js?v=20261128-scenario2"></script>
-  <script defer src="js/voice.js?v=20261128-scenario2"></script>
-  <script defer src="js/app.js?v=20261128-v2c"></script>
+  <link rel="stylesheet" href="style.css?v=20261128-travel1">
+  <link rel="stylesheet" href="css/pet.css?v=20261129-live1">
+  <script defer src="../data/cities.js?v=20261128-travel1"></script>
+  <script defer src="../data/story.js?v=20261128-travel1"></script>
+  <script defer src="js/core.js?v=20261128-travel1"></script>
+  <script defer src="js/live-cat.js?v=20261129-live1"></script>
+  <script defer src="js/pet-anim.js?v=20261129-live1"></script>
+  <script defer src="js/map.js?v=20261128-travel1"></script>
+  <script defer src="js/map-detail.js?v=20261128-travel1"></script>
+  <script defer src="js/route-map.js?v=20261128-travel1"></script>
+  <script defer src="js/voice.js?v=20261128-travel1"></script>
+  <script defer src="js/app.js?v=20261129-live1"></script>
 </head>
 <body>
   <div class="shell">
-    <header class="top">
-      <span class="wordmark">Хвостик</span>
-      <button class="round" id="menu-button" type="button" aria-label="Меню" aria-controls="menu" aria-expanded="false" hidden>⋯</button>
-    </header>
-    <aside id="menu" class="menu" aria-label="Меню приложения" hidden></aside>
     <p id="storage-notice" class="notice" role="status" hidden>Сохранение недоступно: данные пропадут при закрытии</p>
-    <main id="screen" aria-labelledby="scene-title">
-      <div id="scene-art"></div>
+    <main id="screen" aria-label="Хвостик">
+      <div id="scene-art" aria-hidden="true"></div>
+      <div id="scene-effects" aria-hidden="true"></div>
+      <button id="scene-touch" type="button" hidden></button>
       <div id="scene-controls"></div>
+      <aside id="road-note" aria-label="Весточка с дороги" hidden></aside>
+      <div id="announcer" class="sr-only" role="status"></div>
     </main>
-    <footer class="credits">
-      <span>Проверочная версия</span>
-      <span id="media-kind">Иллюстрация</span>
-    </footer>
     <dialog id="sheet" aria-labelledby="sheet-title">
       <header class="sheet-top">
         <span class="sheet-grip" aria-hidden="true"></span>
-        <button type="button" class="round sheet-close" data-action="close-sheet" aria-label="Закрыть шторку">×</button>
+        <button type="button" class="round sheet-close" data-action="close-sheet" aria-label="Закрыть окно">×</button>
       </header>
       <div id="sheet-content" class="sheet-content"></div>
     </dialog>

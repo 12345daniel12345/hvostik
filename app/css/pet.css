@@ -1,133 +1,125 @@
-.pet-layer, .pet-frame, .pet-camera, .pet-breath, .pet-light {
+.pet-layer, .pet-frame, .pet-frame img, .pet-video {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-
 .pet-layer {
+  --bite-x: 50%;
+  --bite-y: 42%;
   overflow: clip;
-  background: #1a1511;
+  background: #1c1713;
+  animation: photo-in 450ms var(--ease) both;
 }
-
-.pet-current {
-  z-index: 1;
-  animation: pet-dissolve 520ms var(--ease) both;
-}
-
-.pet-frame {
-  overflow: hidden;
-  transform-origin: 50% 45%;
-  filter: var(--scene-light);
-  transition: filter 550ms var(--ease);
-}
-
-.pet-camera {
-  transform-origin: 50% 42%;
-  animation: pet-camera 26s ease-in-out infinite alternate;
-}
-
-.pet-breath {
-  transform-origin: 50% 45%;
-  animation: pet-breathe 4.8s ease-in-out infinite;
-}
-
-.pet-frame img {
-  position: absolute;
-  inset: 0;
+.pet-layer.pet-previous { animation: none; }
+.pet-frame { overflow: hidden; }
+.pet-frame img, .pet-video {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: var(--photo-x, 50%) top;
-  user-select: none;
   filter: var(--fur-tone, none);
+  user-select: none;
 }
-
 [data-fur="cream"] { --fur-tone: saturate(.75) brightness(1.13); }
 [data-fur="smoke"] { --fur-tone: saturate(.36); }
 [data-fur="dark"] { --fur-tone: brightness(.79); }
+[data-frame="cat-home"] { --bite-y: 34%; }
+[data-frame="dog-home"] { --photo-x: 68%; --bite-x: 68%; --bite-y: 37%; }
 
-[data-frame="cat-home"] { --photo-x: 50%; }
-[data-frame="dog-home"], [data-frame="dog-road"] { --photo-x: 47%; }
-[data-frame="dog-away"] { --photo-x: 52%; }
-
-/* The cropped window excludes the controls baked into the Kling art.
-   The call artwork also has a simulated header above the portrait. */
-[data-frame="cat-train"] { --photo-window: .721; --photo-x: 58%; }
+/* Убираем нарисованные элементы Kling теми же границами, что в прежней сцене. */
+[data-frame="cat-train"] { --photo-window: .721; --photo-x: 58%; --bite-x: 55%; }
 [data-frame="cat-call-tula"] { --photo-window: .598; --photo-start: .174; --photo-x: 51%; }
-[data-frame="cat-story-tula"] { --photo-window: .724; --photo-x: 51%; }
-[data-frame="cat-night"] { --photo-window: .65; --photo-start: .22; --photo-x: 45%; }
-:is([data-frame="cat-train"], [data-frame="cat-call-tula"],
-    [data-frame="cat-story-tula"], [data-frame="cat-night"]) .pet-frame {
-  bottom: 4%;
-  mask-image: linear-gradient(#000 69%, #000e 79%, transparent 100%);
-}
-
-[data-frame="cat-night"] .pet-frame { bottom: 12%; }
-
-/* Аудит 27.11: на телефоне кадр растягивался по высоте и кот выходил одной мордой.
-   Теперь кадр Kling занимает всю ширину в своих пропорциях (окно, самовар, лапа видны),
-   а ниже сцена уходит в тёмный фон под субтитрами и кнопкой. */
-:is([data-frame="cat-train"], [data-frame="cat-call-tula"], [data-frame="cat-story-tula"],
-    [data-frame="cat-night"]) .pet-frame {
-  bottom: 28%;
-  mask-image: linear-gradient(#000 72%, transparent 100%);
-}
-
-/* Кадры собаки из Kling без нарисованного интерфейса: та же сцена на 72 % высоты. */
-:is([data-frame="dog-train"], [data-frame="dog-night"]) .pet-frame {
-  bottom: 28%;
-  mask-image: linear-gradient(#000 72%, transparent 100%);
-}
+[data-frame="cat-story-tula"] { --photo-window: .724; --photo-x: 51%; --bite-y: 39%; }
+[data-frame="cat-night"] { --photo-window: .65; --photo-start: .22; --photo-x: 45%; --bite-x: 26%; --bite-y: 51%; }
 [data-frame="dog-train"] { --photo-x: 45%; }
 [data-frame="dog-night"] { --photo-x: 40%; }
-
-:is([data-frame="cat-train"], [data-frame="cat-call-tula"], [data-frame="cat-story-tula"],
-    [data-frame="cat-night"]) img {
+[data-file^="live/"] .pet-frame {
+  bottom: 28%;
+  mask-image: linear-gradient(#000 72%, transparent 100%);
+}
+:is([data-frame="cat-train"], [data-frame="cat-call-tula"],
+    [data-frame="cat-story-tula"], [data-frame="cat-night"]) img {
   top: calc(-100% * var(--photo-start, 0) / var(--photo-window));
   height: calc(100% / var(--photo-window));
 }
+#screen[data-mode="sleep"] .pet-frame { filter: saturate(.72) brightness(.79); }
 
-.pet-light {
-  opacity: 0;
-  background: radial-gradient(ellipse at 16% 24%, #f6ca87a6, transparent 65%);
-  mix-blend-mode: screen;
-}
-
-[data-light="morning"] { --scene-light: sepia(.15) saturate(1.08) brightness(1.07); }
-[data-light="day"] { --scene-light: saturate(.96); }
-[data-light="evening"] { --scene-light: saturate(.85) sepia(.05) hue-rotate(-9deg) brightness(.93); }
-[data-light="night"] { --scene-light: saturate(.83) brightness(.86); }
-[data-scene="night"] { --scene-light: saturate(.8) brightness(.7); }
-[data-scene="night"] .pet-light { display: none; }
-
-@keyframes pet-dissolve {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes pet-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.012); }
-}
-
-@keyframes pet-camera {
-  from { transform: scale(1.01); }
-  to { transform: scale(1.059) translateY(-.25%); }
-}
-
-/* Живое видео питомца (28.11.2026): видео лежит поверх картинки и проявляется, когда начало играть. */
-.pet-video {
+/* Живой кот: чистый фон места + вырезанный из синего ролик поверх. */
+.pet-live-scene .pet-frame img { object-position: 50% 100%; }
+.live-host {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: var(--photo-x, 50%) top;
-  opacity: 0;
-  transition: opacity 400ms var(--ease);
-  filter: var(--fur-tone, none);
+  left: 50%;
+  bottom: var(--cat-floor, 25%);
+  height: var(--cat-height, 52%);
+  aspect-ratio: 540 / 836;
+  transform: translateX(-50%);
   pointer-events: none;
 }
-.pet-live .pet-video-idle { opacity: 1; }
-.pet-live.pet-talking .pet-video-talk { opacity: 1; }
-.pet-live .pet-breath { animation: none; }
+/* Тень под лапами: кот стоит на земле, а не висит в воздухе. */
+.live-host::before {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -1.5%;
+  height: 7%;
+  border-radius: 50%;
+  content: "";
+  background: radial-gradient(closest-side, #0000008c, #00000040 55%, transparent);
+  filter: blur(3px);
+}
+.live-cat {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  filter: var(--fur-tone, none);
+  transition: opacity 300ms var(--ease);
+}
+.live-ready .live-cat { opacity: 1; }
+.live-host:not(.live-ready)::before { opacity: 0; }
+
+.pet-video { opacity: 0; transition: opacity 240ms var(--ease); }
+.pet-live .pet-video-idle, .pet-talking .pet-video-talk { opacity: 1; }
+.pet-speaking:not(.pet-talking) .pet-frame::after {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 26%;
+  height: 44%;
+  border-radius: 50%;
+  content: "";
+  background: radial-gradient(ellipse at 50% 65%, #ffbd651c, transparent 68%);
+  animation: speech-light 950ms ease-in-out infinite alternate;
+}
+@keyframes photo-in { from { opacity: 0; } }
+@keyframes speech-light { from { opacity: .24; } to { opacity: .78; } }
+
+.flying-treat {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border: 1px solid #ffe1a99e;
+  border-radius: 50%;
+  background: #745138;
+  box-shadow: 0 4px 20px #f9bf6d49;
+}
+.flying-treat svg { width: 31px; height: 31px; }
+.heart-burst, .heart-burst > span { position: absolute; }
+.heart-burst > span {
+  display: block;
+  color: #ffb79f;
+  filter: drop-shadow(0 1px 4px #5a2b21a0);
+  animation: heart-up 570ms var(--ease) var(--delay) both;
+}
+.heart-burst > span:nth-child(2n) { color: #ffd491; }
+.heart-burst svg { width: 16px; height: 16px; fill: currentColor; }
+@keyframes heart-up {
+  0% { transform: translate(-50%, -35%) scale(.46); opacity: 0; }
+  21% { opacity: 1; }
+  75% { opacity: .9; }
+  100% { transform: translate(calc(-50% + var(--dx)), var(--dy)) rotate(12deg) scale(.82); opacity: 0; }
+}

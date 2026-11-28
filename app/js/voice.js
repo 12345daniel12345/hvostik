@@ -10,11 +10,11 @@
     cat: { pitch: 1.35, rate: 1.0 },
     dog: { pitch: 0.8, rate: 1.06 },
   };
-  let enabled = true;
+  let enabled = false; // встроенный голос телефона звучит неестественно — только по желанию (28.11.2026)
   let voice = null;
   let unlocked = false;
 
-  try { enabled = root.localStorage.getItem(key) !== '0'; } catch { /* приватный режим: голос по умолчанию включён */ }
+  try { enabled = root.localStorage.getItem(key) === '1'; } catch { /* приватный режим: голос по умолчанию выключен */ }
 
   function pickVoice() {
     if (!supported) return;

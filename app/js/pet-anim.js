@@ -2,10 +2,9 @@
   'use strict';
 
   function isSwipe(direction, dx, dy) {
-    const threshold = 44;
-    if (direction === 'side') return Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.25;
-    if (direction === 'up') return -dy >= threshold && -dy > Math.abs(dx) * 1.25;
-    if (direction === 'down') return dy >= threshold && dy > Math.abs(dx) * 1.25;
+    if (direction === 'side') return Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25;
+    if (direction === 'up') return -dy >= 44 && -dy > Math.abs(dx) * 1.25;
+    if (direction === 'down') return dy >= 44 && dy > Math.abs(dx) * 1.25;
     return false;
   }
 
@@ -14,125 +13,213 @@
     return;
   }
 
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  // Живые ИИ-видео (Kling, 28.11.2026): бесшовные петли 5 с. «idle» — питомец дышит и моргает,
-  // «talk» — говорит; включается на время реплики. Без видео остаётся прежняя картинка.
-  const LIVE = {
-    'cat-home': { idle: 'video/cat-home-idle.mp4?v=1', talk: 'video/cat-home-talk.mp4?v=1' },
-  };
-  let active;
-  let talkTimer;
-  let pauseTimer;
-  let lightTimer;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let current;
+  let speechEnds = 0;
+  let speechTimer;
 
-  function scheduleLight() {
-    clearTimeout(lightTimer);
-    if (!active || document.hidden || reducedMotion.matches) return;
-    lightTimer = setTimeout(() => {
-      active.animate([{ opacity: 0 }, { opacity: 0.18 }, { opacity: 0 }], {
-        duration: 580, easing: 'cubic-bezier(.2,.8,.2,1)',
-      });
-      scheduleLight();
-    }, 9500 + Math.random() * 9000);
-  }
-
-  function mount(stage, file) {
-    clearTimeout(talkTimer);
-    clearTimeout(pauseTimer);
-    const existing = stage.querySelector('.pet-current');
-    const previous = stage.querySelector('.pet-previous');
-    previous?.remove();
-    if (existing) {
-      existing.classList.replace('pet-current', 'pet-previous');
-      setTimeout(() => existing.remove(), 640);
-    }
-    const layer = document.createElement('div');
-    layer.className = 'pet-current pet-layer';
-    layer.dataset.frame = file.split('/').at(-1);
-    layer.setAttribute('aria-hidden', 'true');
-    layer.innerHTML = '<div class="pet-frame"><div class="pet-camera"><div class="pet-breath"><img alt="" draggable="false"></div></div></div>';
-    layer.querySelector('img').src = `img/${file}.webp?v=4`;
-    const live = LIVE[layer.dataset.frame];
-    mediaKind('Иллюстрация');
-    if (live && !reducedMotion.matches) addLive(layer, live);
-    const light = document.createElement('div');
-    light.className = 'pet-light';
-    layer.append(light);
-    stage.prepend(layer);
-    if (!stage.querySelector('.scene-tap')) {
-      const tap = document.createElement('button');
-      tap.type = 'button';
-      tap.className = 'scene-tap';
-      tap.dataset.action = 'next-line';
-      tap.setAttribute('aria-label', 'Следующая реплика');
-      stage.append(tap);
-    }
-    active = light;
-    scheduleLight();
-  }
-
-  function mediaKind(text) {
-    const label = document.querySelector('#media-kind');
-    if (label) label.textContent = text;
-  }
-
-  function liveVideo(src, kind) {
+  function makeVideo(kind) {
     const video = document.createElement('video');
     video.className = `pet-video pet-video-${kind}`;
-    Object.assign(video, { muted: true, loop: true, playsInline: true, preload: kind === 'idle' ? 'auto' : 'metadata' });
-    video.setAttribute('muted', '');
-    video.setAttribute('playsinline', '');
-    video.src = src;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = kind === 'idle' ? 'auto' : 'none';
+    video.src = `video/cat-home-${kind}.mp4?v=1`;
     return video;
   }
 
-  function addLive(layer, live) {
-    const breath = layer.querySelector('.pet-breath');
-    const idle = liveVideo(live.idle, 'idle');
-    const talk = live.talk ? liveVideo(live.talk, 'talk') : null;
-    breath.append(idle);
-    if (talk) breath.append(talk);
-    idle.addEventListener('playing', () => {
-      layer.classList.add('pet-live');
-      if (layer.classList.contains('pet-current')) mediaKind('ИИ-видео');
-    }, { once: true });
-    idle.play().catch(() => { /* автозапуск запрещён — остаётся картинка */ });
+  function stopTalking() {
+    clearTimeout(speechTimer);
+    speechEnds = 0;
+    if (!current) return;
+    current.classList.remove('pet-talking', 'pet-speaking');
+    current.querySelector('.pet-video-talk')?.pause();
   }
 
-  // Питомец «говорит» на экране столько, сколько длится реплика.
-  function talk(stage, ms) {
-    const layer = stage.querySelector('.pet-current');
-    const video = layer?.querySelector('.pet-video-talk');
-    if (!video || reducedMotion.matches) return;
-    clearTimeout(talkTimer);
-    clearTimeout(pauseTimer);
-    if (!layer.classList.contains('pet-talking')) {
-      video.currentTime = 0;
-      video.play().then(() => layer.classList.add('pet-talking')).catch(() => {});
+  function syncPlayback() {
+    if (current?.dataset.frame !== 'cat-home') return;
+    const idle = current.querySelector('.pet-video-idle');
+    const talk = current.querySelector('.pet-video-talk');
+    if (document.hidden || motion.matches) {
+      current.classList.remove('pet-live', 'pet-talking');
+      idle?.pause();
+      talk?.pause();
+      return;
     }
-    talkTimer = setTimeout(() => {
-      layer.classList.remove('pet-talking');
-      pauseTimer = setTimeout(() => video.pause(), 400);
-    }, Math.max(1600, ms));
+    idle?.play().catch(() => {});
+    if (speechEnds > Date.now()) talk?.play().catch(() => {});
   }
 
-  function react(stage) {
-    if (reducedMotion.matches) return;
-    stage.querySelector('.pet-frame').animate([
-      { transform: 'scale(1)' },
-      { transform: 'scale(1.026)' },
-      { transform: 'scale(1)' },
-    ], { duration: 550, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  let live = null;
+
+  function retire(layer) {
+    if (!layer) return;
+    layer.querySelectorAll('video').forEach((clip) => clip.pause());
+    layer.liveCat?.destroy();
+    layer.classList.add('pet-previous');
+    setTimeout(() => layer.remove(), motion.matches ? 0 : 450);
   }
 
-  document.addEventListener('visibilitychange', scheduleLight);
-  reducedMotion.addEventListener('change', () => {
-    if (reducedMotion.matches) {
-      for (const animation of active?.parentElement.getAnimations({ subtree: true }) ?? []) {
-        animation.cancel();
-      }
+  // Живой кот поверх чистого фона места. Если телефон не умеет WebGL — прежний неподвижный кадр.
+  function mountLive(stage, file, place) {
+    const key = `live:${place}`;
+    if (current?.dataset.file === key) return true;
+    const layer = document.createElement('div');
+    layer.className = 'pet-layer pet-live-scene';
+    layer.dataset.file = key;
+    layer.dataset.frame = 'live-cat';
+    layer.dataset.place = place;
+    layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div><div class="live-host"></div>';
+    layer.querySelector('img').src = `img/bg/${place}.webp?v=1`;
+    const host = layer.querySelector('.live-host');
+    const cat = root.HVLiveCat?.create(host);
+    if (!cat) return false;
+    stopTalking();
+    stage.querySelector('.pet-previous')?.remove();
+    retire(current);
+    layer.liveCat = cat;
+    stage.append(layer);
+    current = layer;
+    live = cat;
+    return true;
+  }
+
+  function mount(stage, file, { video = true, live: place = null } = {}) {
+    if (place && mountLive(stage, file, place)) return;
+    if (current?.dataset.file === file && current.dataset.video === String(video)) return;
+    stopTalking();
+    const previous = current;
+    stage.querySelector('.pet-previous')?.remove();
+    retire(previous);
+    live = null;
+    const layer = document.createElement('div');
+    layer.className = 'pet-layer';
+    layer.dataset.file = file;
+    layer.dataset.frame = file.split('/').at(-1);
+    layer.dataset.video = String(video);
+    layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div>';
+    const frame = layer.firstElementChild;
+    frame.firstElementChild.src = `img/${file}.webp?v=4`;
+    if (file === 'cat-home' && video) {
+      const idle = makeVideo('idle');
+      const talk = makeVideo('talk');
+      idle.addEventListener('playing', () => {
+        if (!motion.matches && !document.hidden) layer.classList.add('pet-live');
+      });
+      talk.addEventListener('playing', () => {
+        if (layer === current && speechEnds > Date.now() && !motion.matches && !document.hidden) {
+          layer.classList.add('pet-talking');
+        }
+      });
+      frame.append(idle, talk);
     }
-    scheduleLight();
+    stage.append(layer);
+    current = layer;
+    syncPlayback();
+  }
+
+  function duration(line) {
+    return Math.max(1650, line.trim().split(/\s+/).length * 390 + 680);
+  }
+
+  function talk(line) {
+    if (!current || !line) return;
+    stopTalking();
+    if (motion.matches) return;
+    if (live) {
+      live.play('talk');
+      return;
+    }
+    const ms = duration(line);
+    speechEnds = Date.now() + ms;
+    current.classList.add('pet-speaking');
+    syncPlayback();
+    speechTimer = setTimeout(stopTalking, ms);
+  }
+
+  function react(stage, kind) {
+    stage.getAnimations().forEach((animation) => animation.cancel());
+    if (motion.matches) return;
+    if (live) {
+      // Настоящая реакция кота из ролика вместо покачивания картинки.
+      const clip = { head: 'pet', back: 'pet', belly: 'pet', eat: 'eat', love: 'joy', joy: 'joy' }[kind];
+      if (clip) live.play(clip, true);
+      return;
+    }
+    const transform = {
+      head: 'translateY(2px) scale(1.012)',
+      back: 'translateX(3px) scale(1.014)',
+      belly: 'rotate(-.65deg) scale(1.021)',
+      much: 'translateY(3px) scale(1.007)',
+      eat: 'translateY(4px) scale(1.016)',
+      love: 'translateY(-5px) scale(1.023)',
+    }[kind];
+    if (!transform) return;
+    const frames = [{ transform: 'none' }, { transform }, { transform: 'none' }];
+    if (kind === 'eat') frames.splice(2, 0, { transform: 'translateY(1px)' }, { transform });
+    stage.animate(frames, { duration: kind === 'eat' ? 550 : 420, easing: 'ease-in-out' });
+  }
+
+  async function fly(stage, markup, origin) {
+    const frame = stage.getBoundingClientRect();
+    const markers = getComputedStyle(current);
+    const mouth = live?.mouth();
+    const x = mouth ? mouth.x - frame.left : frame.width * parseFloat(markers.getPropertyValue('--bite-x')) / 100;
+    const y = mouth ? mouth.y - frame.top : frame.height * parseFloat(markers.getPropertyValue('--bite-y')) / 100;
+    if (motion.matches) return { x, y };
+    const startX = origin.left + origin.width / 2 - frame.left;
+    const startY = origin.top + origin.height / 2 - frame.top;
+    const dx = x - startX;
+    const dy = y - startY;
+    const bite = document.createElement('span');
+    bite.className = 'flying-treat';
+    bite.style.left = `${startX}px`;
+    bite.style.top = `${startY}px`;
+    bite.innerHTML = markup;
+    stage.append(bite);
+    const animation = bite.animate([
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx * .5}px), calc(-50% + ${dy * .6 - 30}px)) rotate(-13deg) scale(1.14)` },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.32)`, opacity: 0 },
+    ], { duration: 480, easing: 'ease-out' });
+    try { await animation.finished; } catch { /* Сцена могла закрыться во время полёта. */ }
+    bite.remove();
+    return { x, y };
+  }
+
+  function hearts(stage, x, y, markup, count) {
+    if (motion.matches) return;
+    const burst = document.createElement('span');
+    burst.className = 'heart-burst';
+    burst.style.left = `${x}px`;
+    burst.style.top = `${y}px`;
+    for (let i = 0; i < count; i++) {
+      const particle = document.createElement('span');
+      const spread = count === 1 ? 0 : i / (count - 1) - .5;
+      particle.style.setProperty('--dx', `${spread * (count > 5 ? 132 : 72)}px`);
+      particle.style.setProperty('--dy', `${-42 - Math.random() * 40}px`);
+      particle.style.setProperty('--delay', `${i * (count > 5 ? 15 : 28)}ms`);
+      particle.innerHTML = markup;
+      burst.append(particle);
+    }
+    stage.append(burst);
+    setTimeout(() => burst.remove(), 720);
+  }
+
+  document.addEventListener('visibilitychange', syncPlayback);
+  motion.addEventListener('change', () => {
+    if (motion.matches) stopTalking();
+    syncPlayback();
   });
-  root.HVPet = { mount, react, talk, isSwipe };
+  // Где сейчас тело питомца на экране: для зон поглаживания (голова / спина / живот).
+  function body() {
+    const node = current?.querySelector(live ? '.live-cat' : '.pet-frame');
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    // У живого кота голова начинается ~на 24 % высоты кадра, лапы — на 98 %.
+    return live ? { top: r.top + r.height * .24, height: r.height * .74, left: r.left, width: r.width } : r;
+  }
+
+  root.HVPet = { mount, talk, stopTalking, react, fly, hearts, duration, isSwipe, body, isLive: () => Boolean(live) };
 })(globalThis);

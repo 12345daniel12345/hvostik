@@ -4,12 +4,12 @@ window.HVMapDetail = {"rivers": [{"name": "Unzha", "rank": 9.0, "d": "M209.21,24
 // Опорные города настоящей дороги (центры городов по OpenStreetMap). Тула — Серпухов — Москва: трасса М-2 «Крым»;
 // Москва — Сергиев Посад — Переславль-Залесский — Ростов — Ярославль: трасса М-8 «Холмогоры».
 window.HVMapDetail.towns = [
-  { id: 'tula', name: 'Тула', lat: 54.1930, lon: 37.6175 },
-  { id: 'serpukhov', name: 'Серпухов', lat: 54.9137, lon: 37.4116 },
-  { id: 'moscow', name: 'Москва', lat: 55.7536, lon: 37.6215, capital: true },
-  { id: 'sergiev-posad', name: 'Сергиев Посад', lat: 56.3153, lon: 38.1358 },
-  { id: 'pereslavl', name: 'Переславль-Залесский', lat: 56.7361, lon: 38.8545 },
-  { id: 'rostov', name: 'Ростов', lat: 57.1855, lon: 39.4149 },
-  { id: 'yaroslavl', name: 'Ярославль', lat: 57.6264, lon: 39.8934 },
+  { id: 'tula', name: 'Тула', lat: 54.1930321, lon: 37.61754 },
+  { id: 'serpukhov', name: 'Серпухов', lat: 54.9155247, lon: 37.4195533 },
+  { id: 'moscow', name: 'Москва', lat: 55.7535908, lon: 37.6215013, capital: true },
+  { id: 'sergiev-posad', name: 'Сергиев Посад', lat: 56.3153284, lon: 38.1359898 },
+  { id: 'pereslavl', name: 'Переславль-Залесский', lat: 56.7367178, lon: 38.8462714 },
+  { id: 'rostov', name: 'Ростов', lat: 57.1860076, lon: 39.4249825 },
+  { id: 'yaroslavl', name: 'Ярославль', lat: 57.6263877, lon: 39.8933705 },
 ];
 window.HVMapDetail.roads_named = { 'М-2 «Крым»': ['tula', 'serpukhov', 'moscow'], 'М-8 «Холмогоры»': ['moscow', 'sergiev-posad', 'pereslavl', 'rostov', 'yaroslavl'] };

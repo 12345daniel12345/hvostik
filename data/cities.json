@@ -1,5 +1,5 @@
 {
-  "_статус": "На сайте показываются только города с проверено = true (27.11.2026: Тула, Ярославль). Остальные скрыты до сверки по источникам; их данные нужны только для старых сохранений.",
+  "_статус": "Людям открыты города с проверено = true: дорога Тула — Москва — Ярославль. Остальные скрыты до сверки по источникам.",
   "_карта": {
     "контур": "Natural Earth 10m Admin 0 Countries, public domain: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/",
     "geojson": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson",
@@ -49,7 +49,193 @@
         "lon": 37.61754
       },
       "coordinates_source": "https://www.openstreetmap.org/relation/2538203",
-      "сверено": "27.11.2026: завод 1712 (указ Петра I), печатный пряник с повидлом, Тула — город самоваров, поезд от 2 ч. Пословица про самовар не подтверждена — убрана."
+      "сверено": "27.11.2026: завод 1712 (указ Петра I), печатный пряник с повидлом, Тула — город самоваров, поезд от 2 ч. Пословица про самовар не подтверждена — убрана.",
+      "cases": {
+        "to": "Тулу",
+        "in": "Туле",
+        "from": "Тулы"
+      }
+    },
+    {
+      "cost": 4,
+      "id": "sergiev-posad",
+      "name": "Сергиев Посад",
+      "routes": [
+        "Москва — Ярославль",
+        "Золотое кольцо"
+      ],
+      "tagline": "К лавре и матрёшкам",
+      "known": [
+        "Троице-Сергиева лавра",
+        "Матрёшки",
+        "Музей игрушки"
+      ],
+      "fact": "Лавру основал Сергий Радонежский в 1337 году на холме Маковец",
+      "food": "",
+      "when": "Круглый год",
+      "coordinates": {
+        "lat": 56.3153284,
+        "lon": 38.1359898
+      },
+      "coordinates_source": "https://www.openstreetmap.org/relation/2458972",
+      "источники": [
+        "https://en.wikipedia.org/wiki/Trinity_Lavra_of_St._Sergius",
+        "https://www.onetwotrip.com/ru/blog/guides/russian-federation/weekend-itinerary-sergiev-posad/"
+      ],
+      "source": "https://en.wikipedia.org/wiki/Trinity_Lavra_of_St._Sergius",
+      "проверено": true,
+      "не_сверено": [],
+      "сверено": "28.11.2026: факты сцен проверены по открытым страницам из sources.",
+      "quiz": {
+        "question": "Что я видел в дороге?",
+        "options": [
+          "Троице-Сергиева лавра",
+          "Матрёшки",
+          "Музей игрушки"
+        ],
+        "correct": 0
+      },
+      "cases": {
+        "to": "Сергиев Посад",
+        "in": "Сергиевом Посаде",
+        "from": "Сергиева Посада"
+      }
+    },
+    {
+      "cost": 4,
+      "id": "pereslavl",
+      "name": "Переславль-Залесский",
+      "routes": [
+        "Москва — Ярославль",
+        "Золотое кольцо"
+      ],
+      "tagline": "К Плещееву озеру и кораблику Петра",
+      "known": [
+        "Плещеево озеро",
+        "Бот «Фортуна»",
+        "Переславская ряпушка"
+      ],
+      "fact": "Переславская ряпушка водится только в Плещеевом озере и занесена в Красную книгу",
+      "food": "",
+      "when": "Круглый год",
+      "coordinates": {
+        "lat": 56.7367178,
+        "lon": 38.8462714
+      },
+      "coordinates_source": "https://www.openstreetmap.org/relation/3354167",
+      "источники": [
+        "https://www.advantour.com/rus/russia/pereslavl-zalessky/little-boat-museum.htm",
+        "https://tonkosti.ru/Музей_«Царство_Ряпушки»"
+      ],
+      "source": "https://www.advantour.com/rus/russia/pereslavl-zalessky/little-boat-museum.htm",
+      "проверено": true,
+      "не_сверено": [],
+      "сверено": "28.11.2026: факты сцен проверены по открытым страницам из sources.",
+      "quiz": {
+        "question": "Что я видел в дороге?",
+        "options": [
+          "Плещеево озеро",
+          "Бот «Фортуна»",
+          "Переславская ряпушка"
+        ],
+        "correct": 0
+      },
+      "cases": {
+        "to": "Переславль-Залесский",
+        "in": "Переславле-Залесском",
+        "from": "Переславля-Залесского"
+      }
+    },
+    {
+      "cost": 4,
+      "id": "rostov",
+      "name": "Ростов",
+      "routes": [
+        "Москва — Ярославль",
+        "Золотое кольцо"
+      ],
+      "tagline": "К кремлю на озере Неро",
+      "known": [
+        "Ростовский кремль",
+        "Озеро Неро",
+        "Финифть"
+      ],
+      "fact": "Ростовский кремль построили в 70–80-х годах XVII века на берегу озера Неро",
+      "food": "",
+      "when": "Круглый год",
+      "coordinates": {
+        "lat": 57.1860076,
+        "lon": 39.4249825
+      },
+      "coordinates_source": "https://www.openstreetmap.org/relation/2324453",
+      "источники": [
+        "https://www.culture.ru/materials/178378/rostov-velikii-kolybel-russkoi-arkhitektury"
+      ],
+      "source": "https://www.culture.ru/materials/178378/rostov-velikii-kolybel-russkoi-arkhitektury",
+      "проверено": true,
+      "не_сверено": [],
+      "сверено": "28.11.2026: факты сцен проверены по открытым страницам из sources.",
+      "quiz": {
+        "question": "Что я видел в дороге?",
+        "options": [
+          "Ростовский кремль",
+          "Озеро Неро",
+          "Финифть"
+        ],
+        "correct": 0
+      },
+      "cases": {
+        "to": "Ростов",
+        "in": "Ростове",
+        "from": "Ростова"
+      }
+    },
+    {
+      "id": "yaroslavl",
+      "name": "Ярославль",
+      "cost": 4,
+      "routes": [
+        "Золотое кольцо",
+        "Волга"
+      ],
+      "tagline": "К Волге и медведю",
+      "known": [
+        "Медведь — символ города; по преданию, его одолел основатель, князь Ярослав Мудрый",
+        "Традиционная дата основания — 1010 год, учёные уточняют (возможно, 1014)",
+        "Город стоит на слиянии Волги и Которосли"
+      ],
+      "food": "",
+      "fact": "На гербе Ярославля — медведь; по преданию, его одолел князь Ярослав Мудрый",
+      "when": "Май–сентябрь — прогулки по Волге",
+      "quiz": {
+        "question": "Кто изображён на гербе Ярославля?",
+        "options": [
+          "Медведь",
+          "Орёл",
+          "Лев"
+        ],
+        "correct": 0
+      },
+      "source": "ru.wikipedia.org/wiki/Ярославль",
+      "проверено": true,
+      "источники": [
+        "https://rg.ru/2010/09/08/gorod.html",
+        "https://bigenc.ru/c/iaroslavl-8edf58",
+        "https://www.vokrugsveta.ru/history/1000-let-nazad-osnovan-yaroslavl-id600745/",
+        "https://www.tutu.ru/geo/rossiya/kurort/golden_ring/"
+      ],
+      "не_сверено": [],
+      "coordinates": {
+        "lat": 57.6263877,
+        "lon": 39.8933705
+      },
+      "coordinates_source": "https://www.openstreetmap.org/relation/1701435",
+      "сверено": "27.11.2026: медведь на гербе и предание о Ярославе, 1010 (возможно до 1014), слияние Волги и Которосли, Золотое кольцо. Еда «волжская рыба» не подтверждена — убрана.",
+      "cases": {
+        "to": "Ярославль",
+        "in": "Ярославле",
+        "from": "Ярославля"
+      }
     },
     {
       "id": "kazan",
@@ -334,48 +520,6 @@
         "lon": 40.4487893
       },
       "coordinates_source": "https://www.openstreetmap.org/relation/1390203"
-    },
-    {
-      "id": "yaroslavl",
-      "name": "Ярославль",
-      "cost": 4,
-      "routes": [
-        "Золотое кольцо",
-        "Волга"
-      ],
-      "tagline": "К Волге и медведю",
-      "known": [
-        "Медведь — символ города; по преданию, его одолел основатель, князь Ярослав Мудрый",
-        "Традиционная дата основания — 1010 год, учёные уточняют (возможно, 1014)",
-        "Город стоит на слиянии Волги и Которосли"
-      ],
-      "food": "",
-      "fact": "На гербе Ярославля — медведь; по преданию, его одолел князь Ярослав Мудрый",
-      "when": "Май–сентябрь — прогулки по Волге",
-      "quiz": {
-        "question": "Кто изображён на гербе Ярославля?",
-        "options": [
-          "Медведь",
-          "Орёл",
-          "Лев"
-        ],
-        "correct": 0
-      },
-      "source": "ru.wikipedia.org/wiki/Ярославль",
-      "проверено": true,
-      "источники": [
-        "https://rg.ru/2010/09/08/gorod.html",
-        "https://bigenc.ru/c/iaroslavl-8edf58",
-        "https://www.vokrugsveta.ru/history/1000-let-nazad-osnovan-yaroslavl-id600745/",
-        "https://www.tutu.ru/geo/rossiya/kurort/golden_ring/"
-      ],
-      "не_сверено": [],
-      "coordinates": {
-        "lat": 57.6263877,
-        "lon": 39.8933705
-      },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1701435",
-      "сверено": "27.11.2026: медведь на гербе и предание о Ярославе, 1010 (возможно до 1014), слияние Волги и Которосли, Золотое кольцо. Еда «волжская рыба» не подтверждена — убрана."
     },
     {
       "id": "kaliningrad",
