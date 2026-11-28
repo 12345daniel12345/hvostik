@@ -1,33 +1,32 @@
-// Голос питомца (27.11.2026): встроенный синтез речи телефона (Web Speech API), без сервера и сети.
-// У кота голос выше и мягче, у собаки ниже и бодрее. Браузер разрешает речь только после первого касания экрана.
+// Русская речь питомца через доступный голос Web Speech API, включена по умолчанию.
+// Браузер разрешает звук только после первого касания или нажатия клавиши.
 (function (root) {
   'use strict';
 
   const synth = root.speechSynthesis;
   const supported = Boolean(synth && root.SpeechSynthesisUtterance);
-  const key = 'hvostik.v1.voice';
+  const key = 'hvostik.v2.voice';
   const tone = {
-    cat: { pitch: 1.35, rate: 1.0 },
-    dog: { pitch: 0.8, rate: 1.06 },
+    cat: { pitch: 1.15, rate: 1.0 },
+    dog: { pitch: 0.85, rate: 1.06 },
   };
-  let enabled = false; // встроенный голос телефона звучит неестественно — только по желанию (28.11.2026)
+  let enabled = true;
   let voice = null;
   let unlocked = false;
 
-  try { enabled = root.localStorage.getItem(key) === '1'; } catch { /* приватный режим: голос по умолчанию выключен */ }
+  try { enabled = root.localStorage.getItem(key) !== '0'; } catch { /* приватный режим: голос остаётся включён */ }
 
   function pickVoice() {
     if (!supported) return;
-    const ru = synth.getVoices().filter((item) => item.localService && item.lang?.toLowerCase().startsWith('ru'));
-    // Предпочитаем «живые» голоса, если телефон их предлагает.
-    voice = ru.find((item) => /natural|neural|premium|enhanced|milena|yuri|google/i.test(item.name)) ?? ru[0] ?? null;
+    const ru = synth.getVoices().filter((item) => item.lang?.toLowerCase().startsWith('ru'));
+    voice = ru.find((item) => /natural|neural|premium|enhanced|milena|yuri/i.test(item.name))
+      ?? ru.find((item) => /google/i.test(item.name)) ?? ru[0] ?? null;
   }
   if (supported) {
     pickVoice();
     synth.addEventListener?.('voiceschanged', pickVoice);
   }
 
-  // Chrome и Safari не дают говорить, пока человек не коснулся страницы.
   const unlock = () => { unlocked = true; };
   root.addEventListener('pointerdown', unlock, { once: true, capture: true });
   root.addEventListener('keydown', unlock, { once: true, capture: true });

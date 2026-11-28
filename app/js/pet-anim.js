@@ -221,5 +221,11 @@
     return live ? { top: r.top + r.height * .24, height: r.height * .74, left: r.left, width: r.width } : r;
   }
 
-  root.HVPet = { mount, talk, stopTalking, react, fly, hearts, duration, isSwipe, body, isLive: () => Boolean(live) };
+  // Ролик-действие кота в месте: video/scenes/<имя>.mp4. Есть не для всех мест — тогда просто живой кот.
+  function scene(name) {
+    if (!live || !name || motion.matches) return false;
+    return live.scene(`video/scenes/${name}.mp4`);
+  }
+
+  root.HVPet = { mount, talk, stopTalking, react, fly, hearts, duration, isSwipe, body, scene, isLive: () => Boolean(live) };
 })(globalThis);

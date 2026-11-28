@@ -10,7 +10,7 @@
     eat: 'video/cat/eat.mp4',     // ест: облизывается
     joy: 'video/cat/joy.mp4',     // радость: подпрыгивает, хвост трубой
   };
-  const VERSION = '20261129-live1';
+  const VERSION = '20261129-live2';
   // Важность момента: разговор не перебивает ласку, еду и радость.
   const RANK = { idle: 0, talk: 1, pet: 2, eat: 2, joy: 3 };
   const FADE = 220;
@@ -30,7 +30,7 @@
       float n = min(min(cover(texture2D(t, uv + vec2(px.x, 0.)).rgb), cover(texture2D(t, uv - vec2(px.x, 0.)).rgb)),
                     min(cover(texture2D(t, uv + vec2(0., px.y)).rgb), cover(texture2D(t, uv - vec2(0., px.y)).rgb)));
       al = min(al, mix(al, n, .65));
-      c.b = min(c.b, max(c.r, c.g));
+      c.b = min(c.b, (c.r + c.g) * .5);
       return vec4(c * al, al);
     }
     void main() { gl_FragColor = mix(key(a), key(b), k); }`;
@@ -135,8 +135,40 @@
       }
     }
 
+    // Ролик-действие в месте (Kling): начинается и кончается тем же кадром «кот на фоне», что и живой кот,
+    // поэтому идёт поверх на весь экран, а в конце незаметно уступает место живому коту.
+    scene(src) {
+      if (this.stopped || motion.matches || this.clip) return false;
+      const layer = this.host.parentElement;
+      const clip = document.createElement('video');
+      clip.className = 'scene-clip';
+      clip.muted = true;
+      clip.defaultMuted = true;
+      clip.playsInline = true;
+      clip.setAttribute('playsinline', '');
+      clip.preload = 'auto';
+      clip.src = `${src}?v=${VERSION}`;
+      this.clip = clip;
+      const finish = () => {
+        if (this.clip !== clip) return;
+        this.clip = null;
+        this.play('idle', true);
+        clip.classList.remove('scene-on');
+        setTimeout(() => clip.remove(), 400);
+      };
+      clip.addEventListener('playing', () => clip.classList.add('scene-on'), { once: true });
+      clip.addEventListener('ended', finish);
+      clip.addEventListener('error', finish);
+      // Не загрузился за 6 с — остаётся живой кот, ничего не ломается.
+      setTimeout(() => { if (this.clip === clip && clip.readyState < 3) finish(); }, 6000);
+      layer.append(clip);
+      clip.play().catch(finish);
+      return true;
+    }
+
     play(kind, force = false) {
       if (!this.videos[kind] || this.stopped || motion.matches) return false;
+      if (this.clip && kind !== 'idle') return false;
       if (kind === this.kind && kind !== 'idle') return false;
       if (!force && RANK[kind] < RANK[this.kind] && kind !== 'idle') return false;
       const next = this.videos[kind];
@@ -195,6 +227,8 @@
 
     destroy() {
       this.stopped = true;
+      this.clip?.pause();
+      this.clip = null;
       cancelAnimationFrame(this.raf);
       document.removeEventListener('visibilitychange', this.onVisibility);
       motion.removeEventListener('change', this.onVisibility);

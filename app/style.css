@@ -541,9 +541,9 @@ input:not([type="checkbox"]) {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  border: 1px solid #8867498c;
+  border: 1px solid #8d765588;
   border-radius: 12px;
-  background: radial-gradient(ellipse at 54% 46%, #3d443a, #252c26);
+  background: radial-gradient(ellipse at 54% 46%, #34453f, #202c29);
 }
 .route-map { display: block; width: 100%; height: auto; }
 .destination-dot {
@@ -583,19 +583,24 @@ input:not([type="checkbox"]) {
   stroke-linejoin: round;
   font: 650 10px system-ui;
 }
-.russia-shape { fill: #40483b; stroke: #74775b; stroke-width: .5px; }
-.map-lake { fill: #555e51; }
+.russia-shape { fill: #35463e; stroke: #687c68; stroke-width: .45px; }
+.map-lake { fill: #365c60; stroke: #60939a; stroke-width: .35px; }
 .map-river, .map-road, .map-rail { fill: none; vector-effect: non-scaling-stroke; }
-.map-river { stroke: #758985; stroke-width: .5; opacity: .7; }
-.map-river-major { stroke-width: 1.1; }
-.map-road { stroke: #a29773; stroke-width: .4; opacity: .6; }
-.map-road-major { stroke-width: .7; }
-.map-rail { stroke: #938d71; stroke-width: .4; stroke-dasharray: 2 2; }
-.map-river-name { fill: #bacbc6; font: italic 8px Georgia, serif; }
+.map-river { stroke: #6e9ca6; stroke-width: .55; opacity: .55; }
+.map-river-major { stroke-width: 1.25; opacity: .85; }
+.map-road { stroke: #b4a77e; stroke-width: .45; opacity: .32; }
+.map-road-major { stroke-width: .75; opacity: .65; }
+.map-rail { stroke: #a0a58d; stroke-width: .35; stroke-dasharray: 2 2.4; opacity: .28; }
+.map-river-name { fill: #b4d4d4; stroke: #263c38; stroke-width: 2px; paint-order: stroke; font: italic 8.5px Georgia, serif; }
+.map-context circle { fill: #809383; stroke: #c0cbb5; stroke-width: .5px; }
+.map-context text { fill: #b7c5b4; stroke: #26352d; stroke-width: 2.2px; paint-order: stroke; font: 7px system-ui; }
+.map-road-badge rect { fill: #2c3630; stroke: #d3b47c; stroke-width: .6px; }
+.map-road-badge text { fill: #f7d49c; font: 700 6.5px system-ui; letter-spacing: .3px; }
+.map-credit { fill: #9baea2; font: 4.8px system-ui; opacity: .85; }
 .route-casing, .route-base, .route-progress { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .route-casing { stroke: #302c20; stroke-width: 5; opacity: .8; }
-.route-base { stroke: #b79265; stroke-width: 2.2; }
-.route-progress { stroke: #ffd29b; stroke-width: 2.7; }
+.route-base { stroke: #d5ac7a; stroke-width: 2.4; }
+.route-progress { stroke: #ffdaa2; stroke-width: 3; }
 .map-stop circle { fill: #444639; stroke: #d4b184; stroke-width: 1.3px; }
 .map-stop[data-passed] circle { fill: #d3a477; }
 .map-stop-leader, .map-house { fill: none; stroke: #d6b88e; }

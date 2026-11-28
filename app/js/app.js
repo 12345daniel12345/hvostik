@@ -188,8 +188,13 @@
 
   // Живой кот (ролики Kling) — на чистых фонах дома и городов маршрута. Сон и дорога — прежние кадры.
   const liveBackgrounds = { moscow: 'home', tula: 'tula', 'sergiev-posad': 'sergiev-posad', pereslavl: 'pereslavl', rostov: 'rostov', yaroslavl: 'yaroslavl' };
-  function liveFor(view, animal, id) {
+  // Свои места у занятий (музей самоваров — внутри, не у кремля).
+  const activityBackgrounds = { 'tula-samovar': 'tula-samovar' };
+  // Сюда добавляются только готовые файлы из video/scenes/, чтобы игра не запрашивала несуществующие ролики.
+  const sceneClips = { 'arrive:tula': 'tula-arrive' };
+  function liveFor(view, animal, id, activityId) {
     if (animal !== 'cat' || view === 'sleep' || view === 'trip') return null;
+    if (activityId && activityBackgrounds[activityId]) return activityBackgrounds[activityId];
     return liveBackgrounds[!id || view === 'select' ? home.id : id] ?? null;
   }
 
@@ -238,7 +243,7 @@
     </header>`;
   }
 
-  const subtitle = () => `<p id="subtitle" class="subtitle" role="status" ${line ? '' : 'hidden'}>${toHtml(line)}</p>`;
+  const subtitle = () => `<p id="subtitle" class="sr-only" role="status" ${line ? '' : 'hidden'}>${toHtml(line)}</p>`;
   const locationLabel = (id) => id === home.id ? 'Дома' : `в ${cases(id).in}`;
   const illustration = () => '<span class="media-caption">Иллюстрация</span>';
 
@@ -407,9 +412,10 @@
     mode = currentMode(now);
     const animal = mode === 'select' ? selected : guestMode ? guest?.species ?? 'cat' : pet.species;
     const id = guestMode ? guest?.cityId : replay?.cityId ?? pet?.location;
+    const activityId = mode === 'scene' || mode === 'replay' ? (replay ?? pet.scene)?.activityId : null;
     media.mount(art, frameFor(mode, animal, id), {
       video: mode !== 'guest' && id === home.id && mode !== 'select',
-      live: liveFor(mode, animal, id),
+      live: liveFor(mode, animal, id, activityId),
     });
     art.dataset.fur = mode === 'select' || guestMode ? '' : pet.color;
     screen.dataset.mode = mode;
@@ -467,11 +473,13 @@
   function captureRoadNote(now) {
     if (!H.roadNoteDue(pet, now)) return;
     const trip = pet.trip;
-    const postcard = story.roadNotes[trip.to]
+    const noteText = story.roadNotes[trip.to]?.[pet.species];
+    const postcard = noteText
       ? { to: trip.to, species: pet.species, at: now }
       : pet.roadPostcard;
     save({ ...H.markRoadNote(pet), roadPostcard: postcard });
     paintNote();
+    if (noteText) say(noteText);
   }
 
   function travelPulse(now = Date.now(), initial = false) {
@@ -609,7 +617,7 @@
       <div class="settings">
         ${action('Выбор питомца', 'select', { kind: 'setting', glyph: 'paw' })}
         <label class="setting">${icon('heart')}<span>Детский режим</span><input type="checkbox" id="child-mode" ${child ? 'checked' : ''}></label>
-        <label class="setting">${icon('phone')}<span>Озвучка телефоном</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
+        <label class="setting">${icon('phone')}<span>Голос питомца</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
         ${action('В гости', 'share', { kind: 'setting', glyph: 'mail' })}
         ${action('Сбросить путешествие', 'reset', { kind: 'setting danger' })}
       </div>`;
@@ -814,6 +822,7 @@
     replay = { activityId: id, cityId: item.cityId, line: 0 };
     closeSheet(false);
     transition();
+    media.scene(sceneClips[id]);
   }
 
   async function copyLink() {
@@ -858,11 +867,16 @@
     accelerate,
     rest,
     wake,
-    answer: () => { save(H.answerCall(pet)); transition(); },
+    answer: () => {
+      const cityId = pet.arrival?.cityId;
+      save(H.answerCall(pet));
+      transition();
+      media.scene(sceneClips[`arrive:${cityId}`]);
+    },
     activity: (id) => {
       const now = Date.now();
       const result = H.doActivity(H.tick(pet, now), id, story, now);
-      if (result.changed) { save(result.pet); transition(); }
+      if (result.changed) { save(result.pet); transition(); media.scene(sceneClips[id]); }
     },
     'next-story': nextStory,
     'finish-story': finishStory,
