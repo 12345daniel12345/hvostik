@@ -2,32 +2,14 @@ window.HVRouteMap = (() => {
   'use strict';
 
   const map = window.HVMap;
-  const detail = window.HVMapDetail;
+  const terrain = window.HVMapTerrain;
   const H = window.Hvostik;
-  const towns = new Map(detail?.towns.map((town) => [town.id, town]));
-  const crimea = detail?.roads_named['М-2 «Крым»'] ?? [];
-  const kholmogory = detail?.roads_named['М-8 «Холмогоры»'] ?? [];
-  const corridor = [...crimea, ...kholmogory.slice(1)];
+  const towns = new Map(terrain.towns.map((town) => [town.id, town]));
+  const corridor = terrain.stopIds;
   const junction = corridor.indexOf('moscow');
   const width = 300;
-  // Общая карта России спроецирована с центром на 105° в. д., поэтому в Центральной России север
-  // смотрит вправо-вверх (~57°). Для карты маршрута разворачиваем всё севером вверх вокруг 38.5° в. д., 56° с. ш.
-  const pivot = map.project(38.5, 56);
-  const northTip = map.project(38.5, 57);
-  const tilt = Math.atan2(northTip.x - pivot.x, pivot.y - northTip.y);
-  const turn = -tilt, cosT = Math.cos(turn), sinT = Math.sin(turn);
-  const turnDeg = turn * 180 / Math.PI;
-  const rotate = ({ x, y }) => ({
-    x: (x - pivot.x) * cosT - (y - pivot.y) * sinT + pivot.x,
-    y: (x - pivot.x) * sinT + (y - pivot.y) * cosT + pivot.y,
-  });
   const height = 286;
-  // Подписи рек ставятся по координатам точки на реке (lon/lat), уже после разворота севером вверх.
-  const riverLabels = [
-    { name: 'Волга', lon: 38.9, lat: 57.95, dx: 18, dy: -6, angle: -8 },
-    { name: 'Ока', lon: 38.6, lat: 54.75, dx: 6, dy: 14, angle: -20 },
-  ];
-  // Смещения в поле SVG оставляют место для маркера на линии и соседних подписей.
+  const worldSize = 256 * 2 ** terrain.zoom;
   const labelOffsets = {
     tula: [10, 4, 'start'],
     serpukhov: [-10, 4, 'end'],
@@ -37,84 +19,48 @@ window.HVRouteMap = (() => {
     rostov: [10, 4, 'start'],
     yaroslavl: [-10, -6, 'end'],
   };
-  const contextTowns = [
-    { id: 'serpukhov', name: 'Серпухов', lon: 37.4195533, lat: 54.9155247, offset: [-7, 10, 'end'] },
-    { id: 'kaluga', name: 'Калуга', lon: 36.2598115, lat: 54.5101087, offset: [-7, 3, 'end'] },
-    { id: 'vladimir', name: 'Владимир', lon: 40.4075203, lat: 56.1288899, offset: [7, 3, 'start'] },
-    { id: 'rybinsk', name: 'Рыбинск', lon: 38.8558908, lat: 58.0489536, offset: [-7, -2, 'end'] },
-  ];
   const roadBadges = [
     { name: 'М-2', lon: 37.48, lat: 55.32, dx: 12, dy: 0, any: ['tula', 'serpukhov'] },
     { name: 'М-8', lon: 39.08, lat: 56.96, dx: 10, dy: 10, any: ['sergiev-posad', 'pereslavl', 'rostov', 'yaroslavl'] },
   ];
+
+  function project(lon, lat) {
+    const x = (lon + 180) / 360 * worldSize - terrain.origin[0];
+    const y = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * worldSize - terrain.origin[1];
+    return { x, y };
+  }
 
   function frame(points) {
     const xs = points.map(({ x }) => x);
     const ys = points.map(({ y }) => y);
     const minX = Math.min(...xs), maxX = Math.max(...xs);
     const minY = Math.min(...ys), maxY = Math.max(...ys);
-    const scale = Math.min(width / Math.max(57, maxX - minX + 20), height / (maxY - minY + 22));
+    const scale = Math.min((width - 32) / (maxX - minX), (height - 32) / (maxY - minY));
     const x = width / 2 - (minX + maxX) / 2 * scale;
-    const y = height * 0.52 - (minY + maxY) / 2 * scale;
+    const y = height / 2 - (minY + maxY) / 2 * scale;
     return { scale, x, y, place: (point) => ({ x: point.x * scale + x, y: point.y * scale + y }) };
   }
 
-  const xy = (point) => `${point.x.toFixed(3)} ${point.y.toFixed(3)}`;
+  const xy = (point) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+  const asPoints = (coordinates) => coordinates.map(([x, y]) => ({ x, y }));
 
-  function curve(points) {
-    // Каждый кубический сегмент Catmull–Rom проходит через две соседние остановки.
-    const control = (anchor, from, to) => ({
-      x: anchor.x + (to.x - from.x) / 6,
-      y: anchor.y + (to.y - from.y) / 6,
-    });
-    const start = `M${xy(points[0])}`;
-    const prefixes = points.slice(1).reduce((paths, end, i) => {
-      const begin = points[i];
-      const first = control(begin, points[i - 1] ?? begin, end);
-      const second = control(end, points[i + 2] ?? end, begin);
-      paths.push(`${paths.at(-1)} C${xy(first)} ${xy(second)} ${xy(end)}`);
-      return paths;
-    }, [start]);
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const lengths = prefixes.map((d) => {
-      path.setAttribute('d', d);
-      return path.getTotalLength();
-    });
-    return { d: prefixes.at(-1), arrivals: lengths.map((length) => length / lengths.at(-1)) };
-  }
-
-  function contextLabels(view, primaryIds) {
-    return contextTowns.filter(({ id }) => !primaryIds.includes(id)).map((town) => {
-      const point = view.place(rotate(map.project(town.lon, town.lat)));
-      const [dx, dy, anchor] = town.offset;
-      return `<g class="map-context" transform="translate(${xy(point)})"><circle r="2.1"></circle><text x="${dx}" y="${dy}" text-anchor="${anchor}">${town.name}</text></g>`;
-    }).join('');
+  function path(coordinates, view) {
+    return coordinates.map(([x, y], index) => `${index ? 'L' : 'M'}${xy(view.place({ x, y }))}`).join('');
   }
 
   function routeBadges(view, primaryIds) {
     return roadBadges.filter((badge) => badge.any.some((id) => primaryIds.includes(id))).map((badge) => {
-      const point = view.place(rotate(map.project(badge.lon, badge.lat)));
+      const point = view.place(project(badge.lon, badge.lat));
       return `<g class="map-road-badge" transform="translate(${point.x + badge.dx} ${point.y + badge.dy})"><rect x="-10" y="-7" width="20" height="13" rx="3"></rect><text text-anchor="middle" y="2.5">${badge.name}</text></g>`;
     }).join('');
   }
 
-  function geography(view, primaryIds = []) {
-    return `<g class="map-geography" transform="translate(${view.x} ${view.y}) scale(${view.scale}) rotate(${turnDeg.toFixed(3)} ${pivot.x.toFixed(3)} ${pivot.y.toFixed(3)})">
-      <path class="russia-shape" fill-rule="evenodd" d="${map.shape}"></path>
-      ${detail.lakes.map(({ d }) => `<path class="map-lake" d="${d}"></path>`).join('')}
-      <path class="map-rail" d="${detail.rail.map(({ d }) => d).join(' ')}"></path>
-      ${detail.roads.map(({ type, d }) => `<path class="map-road${type === 'Major Highway' ? ' map-road-major' : ''}" d="${d}"></path>`).join('')}
-      ${detail.rivers.map(({ name, d }) => `<path class="map-river${name === 'Volga' || name === 'Oka' ? ' map-river-major' : ''}" d="${d}"></path>`).join('')}
+  function geography(view, primaryIds) {
+    return `<g transform="translate(${view.x} ${view.y}) scale(${view.scale})">
+      <image class="map-terrain-image" href="img/map/central-relief.webp" x="0" y="0" width="${terrain.size[0]}" height="${terrain.size[1]}" preserveAspectRatio="none"></image>
     </g>
-    ${riverLabels.map(({ name, lon, lat, dx, dy, angle }) => {
-      const point = view.place(rotate(map.project(lon, lat)));
-      const labelX = point.x + dx, labelY = point.y + dy;
-      if (labelX < 6 || labelX > width - 36 || labelY < 20 || labelY > height - 12) return '';
-      return `<text class="map-river-name" transform="translate(${labelX} ${labelY}) rotate(${angle})">${name}</text>`;
-    }).join('')}
-    ${contextLabels(view, primaryIds)}
     ${routeBadges(view, primaryIds)}
-    <text class="map-credit" x="${width - 5}" y="${height - 5}" text-anchor="end">Natural Earth · © OpenStreetMap</text>`;
+    <text class="map-credit" x="${width - 5}" y="${height - 5}" text-anchor="end">${terrain.attribution}</text>`;
   }
 
   function mapStop(town, point, arrival, endpoint) {
@@ -136,11 +82,19 @@ window.HVRouteMap = (() => {
     const from = corridor.indexOf(fromId), to = corridor.indexOf(toId);
     if (from === -1 || to === -1 || from === to) return null;
     const lower = Math.min(from, to), upper = Math.max(from, to);
+    const firstIndex = terrain.stopIndices[lower], lastIndex = terrain.stopIndices[upper];
+    const coordinates = terrain.corridor.slice(firstIndex, lastIndex + 1);
     const stops = corridor.slice(lower, upper + 1).map((id) => towns.get(id));
-    if (!stops.every(Boolean)) return null;
-    if (from > to) stops.reverse();
+    const firstProgress = terrain.stopProgress[lower], lastProgress = terrain.stopProgress[upper];
+    let arrivals = terrain.stopProgress.slice(lower, upper + 1).map((value) => (value - firstProgress) / (lastProgress - firstProgress));
+    if (from > to) {
+      coordinates.reverse();
+      stops.reverse();
+      arrivals = arrivals.map((value) => 1 - value).reverse();
+    }
     const roads = upper <= junction ? 'по трассе М-2' : lower >= junction ? 'по трассе М-8' : 'по трассам М-2 и М-8';
-    return { stops, roads };
+    const distanceKm = terrain.legKm.slice(lower, upper).reduce((sum, value) => sum + value, 0);
+    return { stops, roads, coordinates, arrivals, distanceKm };
   }
 
   function render(fromId, toId, cities) {
@@ -153,17 +107,15 @@ window.HVRouteMap = (() => {
           <span class="route-percent" data-route-percent role="progressbar" aria-label="Пройдено" aria-valuenow="0">0%</span></div>
         <progress class="legacy-progress" max="1" value="0" aria-label="Ход поездки"></progress>`;
     }
-    const { stops, roads } = road;
-    const km = H.routeKm(fromId, toId, cities);
-    const projected = stops.map(({ lon, lat }) => rotate(map.project(lon, lat)));
-    const view = frame(projected);
-    const points = projected.map(view.place);
-    const { d, arrivals } = curve(points);
+    const { stops, roads, coordinates, arrivals, distanceKm } = road;
+    const view = frame(asPoints(coordinates));
+    const points = stops.map(({ lon, lat }) => view.place(project(lon, lat)));
+    const d = path(coordinates, view);
     const heading = `${stops[0].name} → ${stops.at(-1).name}`;
     return `<header class="route-header">
       <h2 id="sheet-title" tabindex="-1">${heading}</h2>
       <div class="route-meta">
-        <p>≈ ${Math.round(km)} км ${roads} <span>(между городами по прямой)</span></p>
+        <p>≈ ${Math.round(distanceKm)} км ${roads} <span>(по автомобильной дороге)</span></p>
         <span class="route-percent" data-route-percent role="progressbar" aria-label="Пройдено" aria-valuenow="0">0%</span>
       </div>
     </header>
@@ -189,7 +141,6 @@ window.HVRouteMap = (() => {
       <ol class="route-stops" role="list" aria-label="Остановки по маршруту">
         ${stops.map((town, i) => `<li data-route-stop="${arrivals[i]}"><span class="stop-status" aria-hidden="true"></span>${town.name}<span class="sr-only stop-visited">, пройдено</span></li>`).join('')}
       </ol>
-      <p class="route-credit">Карта: Natural Earth · города: © участники OpenStreetMap</p>
     </div>`;
   }
 
@@ -198,24 +149,23 @@ window.HVRouteMap = (() => {
   }
 
   function destinations(places, pet, selected) {
-    const points = corridor.map((id) => towns.get(id))
-      .map(({ lon, lat }) => rotate(map.project(lon, lat)));
-    const view = frame(points);
-    const projected = points.map(view.place);
-    const { d } = curve(projected);
+    const coordinates = terrain.corridor;
+    const view = frame(asPoints(coordinates));
+    const d = path(coordinates, view);
+    const ids = places.map(({ id }) => id);
     return `<div class="destination-map" aria-label="Карта городов первого маршрута">
       <svg class="route-map" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-        ${geography(view, places.map(({ id }) => id))}
+        ${geography(view, ids)}
         <path class="route-casing" d="${d}"></path><path class="route-base" d="${d}"></path>
         ${places.map(({ id }) => {
-          const point = projected[corridor.indexOf(id)];
+          const point = view.place(project(towns.get(id).lon, towns.get(id).lat));
           const [dx, dy, anchor] = labelOffsets[id];
           const label = id === 'pereslavl' ? 'Переславль' : stopName(id);
           return `<text class="destination-name" x="${point.x + dx * 1.5}" y="${point.y + dy}" text-anchor="${anchor}">${label}</text>`;
         }).join('')}
       </svg>
       ${places.map(({ id }) => {
-        const point = projected[corridor.indexOf(id)];
+        const point = view.place(project(towns.get(id).lon, towns.get(id).lat));
         const here = pet.location === id;
         const done = pet.visited.includes(id);
         const mark = here ? '•' : done ? '✓' : id === H.HOME_CITY_ID ? '⌂' : '';
@@ -247,11 +197,11 @@ window.HVRouteMap = (() => {
       legacy.value = progress;
       return;
     }
-    const path = container.querySelector('.route-progress');
-    const length = path.getTotalLength();
-    path.style.strokeDasharray = `${length} ${length}`;
-    path.style.strokeDashoffset = length * (1 - progress);
-    const point = path.getPointAtLength(length * progress);
+    const route = container.querySelector('.route-progress');
+    const length = route.getTotalLength();
+    route.style.strokeDasharray = `${length} ${length}`;
+    route.style.strokeDashoffset = length * (1 - progress);
+    const point = route.getPointAtLength(length * progress);
     container.querySelector('.route-marker').setAttribute('transform', `translate(${xy(point)})`);
     for (const stop of container.querySelectorAll('[data-route-stop]')) {
       stop.toggleAttribute('data-passed', progress >= Number(stop.dataset.routeStop));
