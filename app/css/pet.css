@@ -43,6 +43,28 @@
   top: calc(-100% * var(--photo-start, 0) / var(--photo-window));
   height: calc(100% / var(--photo-window));
 }
+/* Декоративные силуэты за окном поезда, не видео: дальний и ближний план движутся с разной скоростью. */
+.travel-window {
+  position: absolute;
+  inset: 0 56% 20% 0;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, #000 82%, transparent);
+}
+.travel-forest {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  will-change: transform;
+  animation: forest-pass 8s linear infinite;
+}
+.travel-forest-far { height: 72%; color: #3e4a2c; opacity: .35; filter: blur(1.3px); animation-duration: 17s; }
+.travel-forest-mid { height: 88%; color: #554820; opacity: .5; filter: blur(.7px); animation-duration: 8s; }
+.travel-forest-near { height: 112%; color: #5c431f; opacity: .65; filter: blur(1.1px); animation-duration: 3.8s; }
+@keyframes forest-pass { to { transform: translateX(-50%); } }
+
 #screen[data-mode="sleep"] .pet-frame { filter: saturate(.72) brightness(.79); }
 
 /* Живой кот: чистый фон места + вырезанный из синего ролик поверх. */
@@ -135,4 +157,8 @@
   21% { opacity: 1; }
   75% { opacity: .9; }
   100% { transform: translate(calc(-50% + var(--dx)), var(--dy)) rotate(12deg) scale(.82); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .travel-window { display: none; }
 }

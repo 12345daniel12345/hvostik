@@ -29,6 +29,22 @@
     return video;
   }
 
+  function travelWindow() {
+    const forest = (kind, baseHeight) => {
+      const trees = Array.from({ length: 8 }, (_, i) => {
+        const x = 40 + i * 80;
+        const height = Math.round(baseHeight * (0.78 + (i % 3) * 0.16));
+        const width = Math.round(height * 0.24);
+        return `<g transform="translate(${x} 310)"><path d="M-3 0H3L2 ${-height}H-2Z" fill="currentColor"/>
+          <ellipse cx="0" cy="${-height}" rx="${width}" ry="${Math.round(width * 1.3)}" fill="currentColor"/>
+          <ellipse cx="${-width * 0.65}" cy="${-height * 0.72}" rx="${width * 0.75}" ry="${width}" fill="currentColor"/>
+          <ellipse cx="${width * 0.65}" cy="${-height * 0.72}" rx="${width * 0.75}" ry="${width}" fill="currentColor"/></g>`;
+      }).join('');
+      return `<svg class="travel-forest travel-forest-${kind}" viewBox="0 0 1280 320" preserveAspectRatio="none" aria-hidden="true"><g>${trees}</g><g transform="translate(640 0)">${trees}</g></svg>`;
+    };
+    return `<div class="travel-window" aria-hidden="true">${forest('far', 70)}${forest('mid', 125)}${forest('near', 205)}</div>`;
+  }
+
   function stopTalking() {
     clearTimeout(speechTimer);
     speechEnds = 0;
@@ -101,6 +117,7 @@
     layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div>';
     const frame = layer.firstElementChild;
     frame.firstElementChild.src = `img/${file}.webp?v=4`;
+    if (file.endsWith('-train')) frame.insertAdjacentHTML('beforeend', travelWindow());
     if (file === 'cat-home' && video) {
       const idle = makeVideo('idle');
       const talk = makeVideo('talk');
