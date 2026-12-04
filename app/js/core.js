@@ -7,7 +7,6 @@
   const HOUR = 60 * MINUTE;
   const SPECIES = ['cat', 'dog'];
   const HOME_CITY_ID = 'moscow';
-  const FIRST_TRIP_SECONDS = 60;
   const MIN_TRIP_MINUTES = 30;
   const MAX_TRIP_MINUTES = 480;
   const NAP_MINUTES = 20;
@@ -37,7 +36,7 @@
   const localHour = (time) => new Date(time).getHours();
   const isNightHour = (hour) => hour >= NIGHT.from || hour < NIGHT.to;
   const findCity = (cities, id) => cities.find((city) => city.id === id) || null;
-  const isOpen = (cities, id) => id === HOME_CITY_ID || Boolean(findCity(cities, id)?.проверено);
+  const isOpen = (cities, id) => id === HOME_CITY_ID || Boolean(findCity(cities, id)?.проверено && findCity(cities, id)?.доступно);
 
   function newPet(opts, now = Date.now()) {
     const name = String((opts && opts.name) || '').trim().slice(0, 20);
@@ -65,6 +64,8 @@
       from: location, to: old.trip.cityId,
       startedAt: old.trip.startedAt ?? now, arriveAt: old.trip.returnAt ?? now,
       km: 0, kind: old.trip.kind === 'intro' ? 'first' : 'road', noteSeen: false,
+      // Старые сохранения идут уже в дороге: фильм выезда им не показываем.
+      departureSeen: true,
     } : null;
     const onRoad = ROAD.some((point) => point.id === location);
     const arrival = !trip && location !== HOME_CITY_ID && onRoad ? {
@@ -184,16 +185,18 @@
     return { ok: !reason, reason };
   }
 
+  // Поездка всегда идёт реальное время пути (владелец 05.12): и первая тоже, без демо-ускорения.
+  // Ускорение для проверок — только кнопкой в check-режиме приложения.
   function startTrip(pet, toId, cities, now) {
     const check = canTravel(pet, toId, cities, now);
     if (!check.ok) throw new Error('Нельзя выехать: ' + check.reason);
     const km = routeKm(pet.location, toId, cities);
     const first = !pet.firstTripDone;
-    const duration = first ? FIRST_TRIP_SECONDS * 1000 : tripMinutes(km) * MINUTE;
+    const duration = tripMinutes(km) * MINUTE;
     return copy(pet, {
       introSeen: true, arrival: null, scene: null, napUntil: null,
       mood: clamp(pet.mood + 5, FLOOR.mood, 100),
-      trip: { from: pet.location, to: toId, startedAt: now, arriveAt: now + duration, km, kind: first ? 'first' : 'road', noteSeen: false },
+      trip: { from: pet.location, to: toId, startedAt: now, arriveAt: now + duration, km, kind: first ? 'first' : 'road', noteSeen: false, departureSeen: false },
     });
   }
 
@@ -203,9 +206,9 @@
     return total > 0 ? clamp((now - pet.trip.startedAt) / total, 0, 1) : 1;
   }
 
-  // Весточка с дороги: один раз за поездку, ближе к середине. В первой минутной поездке её нет.
+  // Весточка с дороги: один раз за поездку, ближе к середине — и в первой поездке тоже (реальное время, владелец 05.12).
   function roadNoteDue(pet, now) {
-    return Boolean(pet.trip && pet.trip.kind !== 'first' && !pet.trip.noteSeen && progress(pet, now) >= 0.45);
+    return Boolean(pet.trip && !pet.trip.noteSeen && progress(pet, now) >= 0.45);
   }
   const markRoadNote = (pet) => (pet.trip ? copy(pet, { trip: copy(pet.trip, { noteSeen: true }) }) : pet);
 
@@ -276,6 +279,14 @@
   }
 
   // Занятие в городе: сцена-рассказ, сувенир в дневник, питомец радостнее, но проголодался.
+  function explore(pet, now = Date.now()) {
+    if (pet.trip || pet.scene || pet.location === HOME_CITY_ID) return { pet, changed: false };
+    return {
+      changed: true,
+      pet: copy(pet, { arrival: { cityId: pet.location, stage: 'choose', at: now, source: 'explore' } }),
+    };
+  }
+
   function doActivity(pet, activityId, story, now) {
     if (pet.arrival?.stage !== 'choose') return { pet, changed: false };
     const cityId = pet.arrival.cityId;
@@ -304,7 +315,7 @@
 
   function passport(pet, cities) {
     const routes = {};
-    const open = cities.filter((city) => city.проверено);
+    const open = cities.filter((city) => city.id !== HOME_CITY_ID && isOpen(cities, city.id));
     open.forEach((city) => (city.routes || []).forEach((name) => {
       routes[name] = routes[name] || { name, done: 0, total: 0 };
       routes[name].total += 1;
@@ -339,10 +350,10 @@
   }
 
   const api = {
-    SPECIES, HOME_CITY_ID, FIRST_TRIP_SECONDS, NAP_MINUTES, LIMIT, ROAD,
+    SPECIES, HOME_CITY_ID, NAP_MINUTES, LIMIT, ROAD,
     newPet, normalizePet, seeIntro, tick, isAsleep, needs, feeling, stateOf,
     findCity, isOpen, routeStops, routeKm, tripMinutes, canTravel, startTrip, progress, roadNoteDue, markRoadNote,
-    arrive, answerCall, treatsFor, feed, stroke, rest, wake, activitiesFor, findActivity, doActivity, closeScene,
+    arrive, answerCall, treatsFor, feed, stroke, rest, wake, activitiesFor, findActivity, explore, doActivity, closeScene,
     sceneLines, passport, encodeGuest, decodeGuest,
   };
 

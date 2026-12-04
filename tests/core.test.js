@@ -3,6 +3,8 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const H = require('../app/js/core.js');
+const quiz = require('../app/js/quiz.js');
+const metrics = require('../app/js/metrics.js');
 const { isSwipe } = require('../app/js/pet-anim.js');
 const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', name), 'utf8'));
 const cities = read('cities.json').cities;
@@ -112,10 +114,16 @@ test('дорога идёт через настоящие города по по
   assert.ok(H.routeKm('moscow', 'yaroslavl', cities) > H.routeKm('moscow', 'rostov', cities));
 });
 
-test('первая поездка — минута и без условий', () => {
-  const p = H.startTrip(cat({ satiety: 0, energy: 10 }), 'yaroslavl', cities, NOW);
-  assert.equal(p.trip.kind, 'first'); assert.equal(p.trip.arriveAt - NOW, 60000);
+test('первая поездка — реальное время пути и без условий', () => {
+  const p = H.startTrip(cat({ satiety: 0, energy: 10 }), 'tula', cities, NOW);
+  assert.equal(p.trip.kind, 'first');
+  assert.equal(p.trip.arriveAt - NOW, H.tripMinutes(p.trip.km) * MINUTE);
+  assert.ok(p.trip.arriveAt - NOW >= 30 * MINUTE);
+  assert.equal(p.trip.departureSeen, false);
   assert.equal(H.stateOf(p), 'trip'); assert.equal(H.roadNoteDue(p, NOW + 40000), false);
+  // Весточка есть и в первой поездке: один раз ближе к середине пути (владелец 05.12).
+  assert.equal(H.roadNoteDue(p, NOW + (p.trip.arriveAt - NOW) / 2), true);
+  assert.equal(H.roadNoteDue(H.markRoadNote(p), NOW + (p.trip.arriveAt - NOW) / 2), false);
 });
 
 test('дальше поездка длится по расстоянию: от 30 минут до 8 часов', () => {
@@ -135,7 +143,7 @@ test('голодный, усталый или спящий не едет; в т�
 });
 
 test('весточка приходит один раз ближе к середине пути', () => {
-  let p = H.startTrip(seasoned(), 'yaroslavl', cities, NOW);
+  let p = H.startTrip(seasoned(), 'tula', cities, NOW);
   const half = NOW + (p.trip.arriveAt - NOW) / 2;
   assert.equal(H.roadNoteDue(p, NOW + 1000), false); assert.equal(H.roadNoteDue(p, half), true);
   p = H.markRoadNote(p);
@@ -143,10 +151,10 @@ test('весточка приходит один раз ближе к серед
 });
 
 test('прибытие: звонок, ответ, выбор занятия; домой — без звонка', () => {
-  let p = H.startTrip(cat(), 'rostov', cities, NOW);
+  let p = H.startTrip(cat(), 'tula', cities, NOW);
   assert.equal(H.arrive(p, NOW + 30000).arrived, false);
-  const r = H.arrive(p, NOW + 60000);
-  assert.equal(r.arrived, true); assert.equal(H.stateOf(r.pet), 'call'); assert.deepEqual(r.pet.visited, ['rostov']);
+  const r = H.arrive(p, p.trip.arriveAt);
+  assert.equal(r.arrived, true); assert.equal(H.stateOf(r.pet), 'call'); assert.deepEqual(r.pet.visited, ['tula']);
   assert.equal(H.stateOf(H.answerCall(r.pet)), 'choose');
   const back = H.startTrip(H.answerCall(r.pet), 'moscow', cities, NOW + HOUR);
   assert.equal(H.stateOf(H.arrive(back, back.trip.arriveAt).pet), 'free');
@@ -167,8 +175,20 @@ test('занятие даёт рассказ и сувенир, повтор с�
   assert.equal(again.pet.souvenirs.length, 1);
 });
 
+test('после сувенира можно выбрать второе занятие в том же городе', () => {
+  const p = arriveIn('tula');
+  const first = H.doActivity(p, 'tula-samovar', story, NOW);
+  const reopened = H.explore(H.closeScene(first.pet), NOW + MINUTE);
+  assert.equal(reopened.changed, true);
+  assert.equal(H.stateOf(reopened.pet), 'choose');
+  const second = H.doActivity(reopened.pet, 'tula-kremlin', story, NOW + MINUTE);
+  assert.equal(second.changed, true);
+  assert.equal(second.pet.souvenirs.length, 2);
+  assert.equal(H.explore(cat(), NOW).changed, false);
+});
+
 test('в каждом открытом городе есть занятия с репликами для кота и собаки и источниками', () => {
-  for (const city of cities.filter((c) => c.проверено)) {
+  for (const city of cities.filter((c) => H.isOpen(cities, c.id))) {
     const list = story.activities[city.id] || [];
     assert.ok(list.length >= 2, 'нет занятий: ' + city.id);
     for (const activity of list) {
@@ -191,20 +211,63 @@ test('у обоих питомцев есть все реплики', () => {
   const keys = Object.keys(story.voice.cat).sort();
   assert.deepEqual(Object.keys(story.voice.dog).sort(), keys);
   for (const key of ['intro', 'hello', 'hungry', 'sleepy', 'bored', 'fine', 'asleep', 'love', 'ok', 'full', 'stroke-head',
-    'stroke-back', 'stroke-belly', 'stroke-much', 'depart', 'road', 'call', 'after', 'nap', 'tired', 'need-food']) {
+    'stroke-back', 'stroke-belly', 'stroke-much', 'depart', 'road', 'call', 'explore', 'after', 'nap', 'tired', 'need-food']) {
     assert.ok(story.voice.cat[key]?.length, 'нет реплики ' + key);
   }
 });
 
 test('проверенные города: источники есть, Тула не в «Золотом кольце»', () => {
-  const open = cities.filter((c) => c.проверено);
-  assert.equal(open.length, 5);
+  const open = cities.filter((c) => H.isOpen(cities, c.id));
+  assert.equal(open.length, 1);
+  assert.equal(H.isOpen(cities, 'tula'), true);
+  for (const id of ['sergiev-posad', 'pereslavl', 'rostov', 'yaroslavl']) assert.equal(H.isOpen(cities, id), false, id);
   for (const city of open) {
     assert.ok(city.источники?.length >= 1, city.id); assert.equal(city.не_сверено?.length ?? 0, 0, city.id);
     assert.ok(city.tagline && city.coordinates, city.id);
   }
   assert.ok(!open.find((c) => c.id === 'tula').routes.includes('Золотое кольцо'));
   assert.equal(new Set(cities.map((c) => c.id)).size, cities.length);
+});
+
+console.log('\nВикторина и локальный счёт');
+
+test('в каждом главном городе три вопроса с ответами и подсказками', () => {
+  for (const id of ['tula', 'sergiev-posad', 'yaroslavl']) {
+    const questions = story.quizzes[id];
+    assert.equal(questions.length, 3, id);
+    for (const question of questions) {
+      assert.equal(question.options.length, 3, question.question);
+      assert.ok(question.correct >= 0 && question.correct < 3, question.question);
+      assert.ok(question.hint.length > 8, question.question);
+    }
+  }
+});
+
+test('ошибка не наказывает, три верных ответа дают значок один раз', () => {
+  let p = cat();
+  const wrong = quiz.answer(p, 'tula', 1, story, NOW);
+  assert.equal(wrong.changed, true); assert.equal(wrong.ok, false); assert.equal(wrong.done, false);
+  assert.equal(quiz.state(wrong.pet, 'tula').index, 0); assert.equal(quiz.state(wrong.pet, 'tula').attempts, 1);
+  p = wrong.pet;
+  for (let i = 0; i < 3; i++) p = quiz.answer(p, 'tula', 0, story, NOW + i + 1).pet;
+  assert.equal(quiz.state(p, 'tula').done, true); assert.equal(quiz.state(p, 'tula').correct, 3);
+  assert.equal(p.badges.length, 1); assert.equal(quiz.completed(p, 'tula', story), true);
+  const again = quiz.answer(p, 'tula', 0, story, NOW + 10);
+  assert.equal(again.changed, false); assert.equal(again.pet.badges.length, 1);
+});
+
+test('счёт анонимный, без повторов и с возвращением на следующий день', () => {
+  const values = new Map();
+  const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const day = Date.UTC(2026, 11, 1, 12);
+  metrics.record('city-complete', 'tula', day, storage);
+  metrics.record('city-complete', 'tula', day + 1000, storage);
+  metrics.record('quiz-complete', 'tula', day, storage);
+  assert.deepEqual(metrics.summary(storage), { 'city-complete': 1, 'quiz-complete': 1, 'return-next-day': 0 });
+  metrics.visit(day, storage);
+  metrics.visit(day + 86400000, storage);
+  assert.equal(metrics.summary(storage)['return-next-day'], 1);
+  assert.ok(!JSON.stringify(values).includes('Пряник')); assert.ok(!JSON.stringify(values).includes('name'));
 });
 
 console.log('\nСохранения и «В гости»');
@@ -229,8 +292,8 @@ test('старая поездка не теряется, город вне до�
 
 test('паспорт считает открытые города и сувениры', () => {
   const p = seasoned({ visited: ['tula', 'rostov', 'kazan'], souvenirs: [{ id: 'x' }] });
-  const book = H.passport(p, cities);
-  assert.equal(book.visitedCount, 2); assert.equal(book.total, 5); assert.equal(book.souvenirCount, 1);
+  const book = H.passport(p, [{ id: 'moscow', name: 'Москва' }, ...cities]);
+  assert.equal(book.visitedCount, 1); assert.equal(book.total, 1); assert.equal(book.souvenirCount, 1);
 });
 
 test('ссылка «В гости» читается обратно и не содержит лишнего', () => {

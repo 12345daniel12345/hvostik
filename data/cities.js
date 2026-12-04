@@ -45,7 +45,8 @@ window.HV_CITIES = [
       "to": "Тулу",
       "in": "Туле",
       "from": "Тулы"
-    }
+    },
+    "доступно": true
   },
   {
     "cost": 4,
@@ -90,7 +91,8 @@ window.HV_CITIES = [
       "to": "Сергиев Посад",
       "in": "Сергиевом Посаде",
       "from": "Сергиева Посада"
-    }
+    },
+    "доступно": false
   },
   {
     "cost": 4,
@@ -135,7 +137,8 @@ window.HV_CITIES = [
       "to": "Переславль-Залесский",
       "in": "Переславле-Залесском",
       "from": "Переславля-Залесского"
-    }
+    },
+    "доступно": false
   },
   {
     "cost": 4,
@@ -179,7 +182,8 @@ window.HV_CITIES = [
       "to": "Ростов",
       "in": "Ростове",
       "from": "Ростова"
-    }
+    },
+    "доступно": false
   },
   {
     "id": "yaroslavl",
@@ -226,7 +230,8 @@ window.HV_CITIES = [
       "to": "Ярославль",
       "in": "Ярославле",
       "from": "Ярославля"
-    }
+    },
+    "доступно": false
   },
   {
     "id": "kazan",
@@ -267,7 +272,8 @@ window.HV_CITIES = [
       "lat": 55.7946485,
       "lon": 49.1115022
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/3437391"
+    "coordinates_source": "https://www.openstreetmap.org/relation/3437391",
+    "доступно": false
   },
   {
     "id": "baikal",
@@ -307,7 +313,8 @@ window.HV_CITIES = [
       "lat": 53.6167299,
       "lon": 108.1307186
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/555716"
+    "coordinates_source": "https://www.openstreetmap.org/relation/555716",
+    "доступно": false
   },
   {
     "id": "veliky-ustyug",
@@ -348,7 +355,8 @@ window.HV_CITIES = [
       "lat": 60.7612852,
       "lon": 46.3014666
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/6944335"
+    "coordinates_source": "https://www.openstreetmap.org/relation/6944335",
+    "доступно": false
   },
   {
     "id": "spb",
@@ -390,7 +398,8 @@ window.HV_CITIES = [
       "lat": 59.9606739,
       "lon": 30.1586551
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/337422"
+    "coordinates_source": "https://www.openstreetmap.org/relation/337422",
+    "доступно": false
   },
   {
     "id": "murmansk",
@@ -430,7 +439,8 @@ window.HV_CITIES = [
       "lat": 68.970665,
       "lon": 33.07497
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/3374641"
+    "coordinates_source": "https://www.openstreetmap.org/relation/3374641",
+    "доступно": false
   },
   {
     "id": "sochi",
@@ -470,7 +480,8 @@ window.HV_CITIES = [
       "lat": 43.5854823,
       "lon": 39.723109
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/1430508"
+    "coordinates_source": "https://www.openstreetmap.org/relation/1430508",
+    "доступно": false
   },
   {
     "id": "suzdal",
@@ -510,7 +521,8 @@ window.HV_CITIES = [
       "lat": 56.4193908,
       "lon": 40.4487893
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/1390203"
+    "coordinates_source": "https://www.openstreetmap.org/relation/1390203",
+    "доступно": false
   },
   {
     "id": "kaliningrad",
@@ -551,7 +563,8 @@ window.HV_CITIES = [
       "lat": 54.710128,
       "lon": 20.5105838
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/1674442"
+    "coordinates_source": "https://www.openstreetmap.org/relation/1674442",
+    "доступно": false
   },
   {
     "id": "vladivostok",
@@ -592,7 +605,8 @@ window.HV_CITIES = [
       "lat": 43.1150678,
       "lon": 131.8855768
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/1704857"
+    "coordinates_source": "https://www.openstreetmap.org/relation/1704857",
+    "доступно": false
   },
   {
     "id": "novosibirsk",
@@ -634,6 +648,7 @@ window.HV_CITIES = [
       "lat": 55.0288307,
       "lon": 82.9226887
     },
-    "coordinates_source": "https://www.openstreetmap.org/relation/1751445"
+    "coordinates_source": "https://www.openstreetmap.org/relation/1751445",
+    "доступно": false
   }
 ];

@@ -1,92 +1,88 @@
-// Готовые русские MP3 для известных реплик; локальный Web Speech API — для изменяемых фраз.
-// Звук включается по умолчанию после первого касания или нажатия клавиши.
+// Голос питомца — только готовые записи (Yandex SpeechKit). Роботического синтеза нет:
+// если записи для фразы нет (например, своё имя питомца), питомец молчит, а не говорит чужим голосом.
+// Один проигрыватель на всё приложение: iPhone разрешает звук только элементу, который хотя бы раз
+// запустили прямо из касания. Первое касание «открывает» его беззвучно, дальше реплики идут сами.
 (function (root) {
   'use strict';
 
-  const synth = root.speechSynthesis;
   const files = root.HV_VOICE_FILES ?? {};
-  const supported = Boolean(root.Audio || (synth && root.SpeechSynthesisUtterance));
+  const supported = Boolean(root.Audio);
   const key = 'hvostik.v2.voice';
-  const tone = {
-    cat: { pitch: 1.12, rate: 1.0 },
-    dog: { pitch: 0.88, rate: 1.06 },
-  };
+  const player = supported ? new root.Audio() : null;
   let enabled = true;
-  let voice = null;
   let unlocked = false;
-  let currentAudio = null;
   let playToken = 0;
+  let onEnd = null;
 
   try { enabled = root.localStorage.getItem(key) !== '0'; } catch { /* приватный режим: голос остаётся включён */ }
 
-  function pickVoice() {
-    if (!synth) return;
-    const ru = synth.getVoices().filter((item) => item.lang?.toLowerCase().startsWith('ru'));
-    const local = ru.filter((item) => item.localService);
-    voice = local.find((item) => /natural|neural|premium|enhanced|irina|pavel/i.test(item.name))
-      ?? local[0] ?? ru[0] ?? null;
-  }
-  if (synth) {
-    pickVoice();
-    synth.addEventListener?.('voiceschanged', pickVoice);
+  const fileFor = (text, species) => files[species]?.[String(text ?? '').trim()];
+  const firstFile = () => {
+    for (const species of Object.keys(files)) {
+      const name = Object.values(files[species])[0];
+      if (name) return `audio/${species}/${name}`;
+    }
+    return '';
+  };
+
+  function finish(token) {
+    if (token !== playToken || !onEnd) return;
+    const done = onEnd;
+    onEnd = null;
+    done();
   }
 
-  const unlock = () => { unlocked = true; };
+  if (player) {
+    player.preload = 'auto';
+    player.addEventListener('ended', () => finish(playToken));
+    player.addEventListener('error', () => { if (player.dataset.role === 'line') finish(playToken); });
+  }
+
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    const src = player && firstFile();
+    if (!src) return;
+    const token = playToken;
+    player.dataset.role = 'unlock';
+    player.muted = true;
+    player.src = src;
+    const started = player.play();
+    const settle = () => {
+      if (token !== playToken || player.dataset.role !== 'unlock') return;
+      player.pause();
+      player.muted = false;
+    };
+    if (started?.then) started.then(settle, settle);
+    else settle();
+  }
   root.addEventListener('pointerdown', unlock, { once: true, capture: true });
   root.addEventListener('keydown', unlock, { once: true, capture: true });
+  root.addEventListener('touchend', unlock, { once: true, capture: true });
 
   function stop() {
     playToken += 1;
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio.currentTime = 0;
-      currentAudio = null;
-    }
-    if (synth) synth.cancel();
+    onEnd = null;
+    if (player && !player.paused) player.pause();
   }
 
-  function synthesize(text, species, options) {
-    if (!synth || !root.SpeechSynthesisUtterance || !voice) return false;
-    const utterance = new root.SpeechSynthesisUtterance(String(text).replace(/[«»]/g, ''));
-    const base = tone[species] ?? tone.cat;
-    utterance.lang = 'ru-RU';
-    utterance.voice = voice;
-    utterance.pitch = base.pitch;
-    utterance.rate = base.rate * (options.child ? 0.93 : 1);
-    utterance.volume = 1;
-    synth.speak(utterance);
+  // Возвращает true, если запись запущена; options.onEnd вызывается один раз, когда она доиграла или сорвалась.
+  function say(text, species = 'cat', options = {}) {
+    stop();
+    const file = fileFor(text, species);
+    if (!enabled || !unlocked || !file || !player) return false;
+    const token = playToken;
+    onEnd = options.onEnd ?? null;
+    player.dataset.role = 'line';
+    player.muted = false;
+    player.src = `audio/${species}/${file}`;
+    const playing = player.play();
+    if (playing?.catch) playing.catch(() => finish(token));
     return true;
   }
 
-  function say(text, species = 'cat', options = {}) {
-    if (!enabled || !unlocked || !text) return false;
-    stop();
-    const clean = String(text).trim();
-    const file = files[species]?.[clean];
-    if (file && root.Audio) {
-      const token = playToken;
-      const audio = new root.Audio(`audio/${species}/${file}`);
-      currentAudio = audio;
-      audio.preload = 'auto';
-      audio.volume = 1;
-      let failed = false;
-      const fallback = () => {
-        if (failed || token !== playToken) return;
-        failed = true;
-        if (currentAudio === audio) currentAudio = null;
-        synthesize(clean, species, options);
-      };
-      audio.addEventListener('error', fallback, { once: true });
-      audio.addEventListener('ended', () => { if (currentAudio === audio) currentAudio = null; }, { once: true });
-      const playing = audio.play();
-      if (playing?.catch) playing.catch(fallback);
-      return true;
-    }
-    return synthesize(clean, species, options);
-  }
-
   function duration(text) {
-    if (!enabled || !unlocked || !text) return 0;
+    if (!text) return 0;
     const words = String(text).split(/\s+/).length;
     return Math.round(words * 420 + 1200);
   }
@@ -95,12 +91,15 @@
     enabled = Boolean(value);
     try { root.localStorage.setItem(key, enabled ? '1' : '0'); } catch { /* не сохраняется — не страшно */ }
     if (!enabled) stop();
+    root.dispatchEvent(new CustomEvent('hvostik:voice-mode', { detail: { enabled } }));
   }
 
   root.HVVoice = {
     supported,
     get enabled() { return enabled; },
-    get speaking() { return Boolean(currentAudio && !currentAudio.paused) || Boolean(synth?.speaking); },
+    get unlocked() { return unlocked; },
+    get speaking() { return Boolean(player && !player.paused && player.dataset.role === 'line'); },
+    has: (text, species) => Boolean(fileFor(text, species)),
     setEnabled, say, stop, duration,
   };
 })(window);

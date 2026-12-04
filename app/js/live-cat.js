@@ -1,21 +1,27 @@
 (function (root) {
   'use strict';
 
-  // Живой кот: ролики Kling на синем фоне, фон вырезается в телефоне (WebGL), моменты сменяются плавно.
+  // Живой питомец: ролики Kling на синем фоне, фон вырезается в телефоне (WebGL), моменты сменяются плавно.
   // Все ролики начинаются и заканчиваются одним опорным кадром, поэтому переход «момент → покой» без скачка.
   const CLIPS = {
-    idle: 'video/cat/idle.mp4',   // покой: дыхание, моргание, уши, хвост (вперёд-назад, без шва)
-    talk: 'video/cat/hello.mp4',  // говорит: поворачивает голову, мяукает
-    pet: 'video/cat/pet.mp4',     // гладят: жмурится, уши назад
-    eat: 'video/cat/eat.mp4',     // ест: облизывается
-    joy: 'video/cat/joy.mp4',     // радость: подпрыгивает, хвост трубой
+    cat: {
+      idle: 'video/cat/idle.mp4',
+      talk: 'video/cat/hello.mp4',
+      pet: 'video/cat/pet.mp4',
+      eat: 'video/cat/eat.mp4',
+      joy: 'video/cat/joy.mp4',
+    },
+    dog: {
+      idle: 'video/dog/idle.mp4',
+      talk: 'video/dog/hello.mp4',
+    },
   };
-  const VERSION = '20261129-live2';
+  const VERSION = '20261129-winter1';
   // Важность момента: разговор не перебивает ласку, еду и радость.
   const RANK = { idle: 0, talk: 1, pet: 2, eat: 2, joy: 3 };
   const FADE = 220;
-  // Доли кадра (540×836): где рот и где лапы.
-  const MOUTH = { x: .47, y: .45 };
+  // Доли кадра (540×836): центр рта по кадру разговора каждого питомца.
+  const MOUTH = { cat: { x: .47, y: .45 }, dog: { x: .5, y: .46 } };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const VERTEX = `attribute vec2 p; varying vec2 uv;
@@ -62,10 +68,12 @@
   }
 
   class LiveCat {
-    constructor(host) {
+    constructor(host, species = 'cat') {
       this.host = host;
+      this.species = species === 'dog' ? 'dog' : 'cat';
       this.canvas = document.createElement('canvas');
       this.canvas.className = 'live-cat';
+      this.canvas.dataset.species = this.species;
       this.canvas.width = 540;
       this.canvas.height = 836;
       host.append(this.canvas);
@@ -90,13 +98,13 @@
       gl.clearColor(0, 0, 0, 0);
 
       this.videos = {};
-      for (const [kind, src] of Object.entries(CLIPS)) {
+      for (const [kind, src] of Object.entries(CLIPS[this.species])) {
         const v = document.createElement('video');
         v.muted = true;
         v.defaultMuted = true;
         v.playsInline = true;
         v.setAttribute('playsinline', '');
-        v.preload = kind === 'idle' ? 'auto' : 'metadata';
+        v.preload = kind === 'idle' ? 'auto' : 'none';
         v.loop = kind === 'idle';
         v.src = `${src}?v=${VERSION}`;
         if (kind !== 'idle') v.addEventListener('ended', () => { if (this.kind === kind) this.play('idle', true); });
@@ -112,8 +120,7 @@
         if (this.ready) return;
         this.ready = true;
         host.classList.add('live-ready');
-        // Остальные моменты подгружаем после того, как кот ожил.
-        for (const v of Object.values(this.videos)) if (v !== idle) v.preload = 'auto';
+        // Реакции остаются ленивыми: загружаются только при вызове.
       }, { once: false });
       this.onVisibility = () => this.sync();
       document.addEventListener('visibilitychange', this.onVisibility);
@@ -135,31 +142,33 @@
       }
     }
 
-    // Ролик-действие в месте (Kling): начинается и кончается тем же кадром «кот на фоне», что и живой кот,
-    // поэтому идёт поверх на весь экран, а в конце незаметно уступает место живому коту.
+    // Ролик-действие в месте (Kling): заставка видна до загрузки, затем ролик на весь экран.
+    // В конце питомец остаётся живым, а фон за 400 мс возвращается к портретному размытию.
     scene(src) {
       if (this.stopped || motion.matches || this.clip) return false;
       const layer = this.host.parentElement;
       const clip = document.createElement('video');
-      clip.className = 'scene-clip';
+      clip.className = 'scene-clip scene-on';
       clip.muted = true;
       clip.defaultMuted = true;
       clip.playsInline = true;
       clip.setAttribute('playsinline', '');
       clip.preload = 'auto';
       clip.src = `${src}?v=${VERSION}`;
+      clip.poster = `${src.replace('video/scenes/', 'img/scenes/').replace('.mp4', '.webp')}?v=${VERSION}`;
       this.clip = clip;
       const finish = () => {
         if (this.clip !== clip) return;
         this.clip = null;
         this.play('idle', true);
+        layer.classList.remove('scene-playing');
         clip.classList.remove('scene-on');
         setTimeout(() => clip.remove(), 400);
       };
-      clip.addEventListener('playing', () => clip.classList.add('scene-on'), { once: true });
+      clip.addEventListener('playing', () => layer.classList.add('scene-playing'), { once: true });
       clip.addEventListener('ended', finish);
       clip.addEventListener('error', finish);
-      // Не загрузился за 6 с — остаётся живой кот, ничего не ломается.
+      // Не загрузился за 6 с — остаётся живой питомец, ничего не ломается.
       setTimeout(() => { if (this.clip === clip && clip.readyState < 3) finish(); }, 6000);
       layer.append(clip);
       clip.play().catch(finish);
@@ -176,6 +185,7 @@
       this.from = previous;
       this.kind = kind;
       this.fadeStart = performance.now();
+      next.preload = 'auto';
       next.currentTime = 0;
       next.play().catch(() => {});
       setTimeout(() => { if (this.from === previous) { previous.pause(); this.from = null; } }, FADE + 60);
@@ -222,7 +232,8 @@
 
     mouth() {
       const r = this.canvas.getBoundingClientRect();
-      return { x: r.left + r.width * MOUTH.x, y: r.top + r.height * MOUTH.y };
+      const point = MOUTH[this.species];
+      return { x: r.left + r.width * point.x, y: r.top + r.height * point.y };
     }
 
     destroy() {
@@ -239,9 +250,9 @@
 
   root.HVLiveCat = {
     supported,
-    create(host) {
+    create(host, species) {
       if (!supported()) return null;
-      try { return new LiveCat(host); } catch { return null; }
+      try { return new LiveCat(host, species); } catch { return null; }
     },
     motion,
   };

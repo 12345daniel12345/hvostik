@@ -29,20 +29,43 @@
     return video;
   }
 
-  function travelWindow() {
-    const forest = (kind, baseHeight) => {
-      const trees = Array.from({ length: 8 }, (_, i) => {
-        const x = 40 + i * 80;
-        const height = Math.round(baseHeight * (0.78 + (i % 3) * 0.16));
-        const width = Math.round(height * 0.24);
-        return `<g transform="translate(${x} 310)"><path d="M-3 0H3L2 ${-height}H-2Z" fill="currentColor"/>
-          <ellipse cx="0" cy="${-height}" rx="${width}" ry="${Math.round(width * 1.3)}" fill="currentColor"/>
-          <ellipse cx="${-width * 0.65}" cy="${-height * 0.72}" rx="${width * 0.75}" ry="${width}" fill="currentColor"/>
-          <ellipse cx="${width * 0.65}" cy="${-height * 0.72}" rx="${width * 0.75}" ry="${width}" fill="currentColor"/></g>`;
-      }).join('');
-      return `<svg class="travel-forest travel-forest-${kind}" viewBox="0 0 1280 320" preserveAspectRatio="none" aria-hidden="true"><g>${trees}</g><g transform="translate(640 0)">${trees}</g></svg>`;
-    };
-    return `<div class="travel-window" aria-hidden="true">${forest('far', 70)}${forest('mid', 125)}${forest('near', 205)}</div>`;
+  // Чистовой фильм поездки со звуком: зациклен бесшовно на всю дорогу (решение владельца 03.12).
+  const TRIP_FILM = 'train-cat-trip';
+  // Фильм выезда из дома (сборы + выход, 32,8 с): один раз в начале поездки кота, без петли, затем дорога (владелец 05.12).
+  const DEPARTURE_FILM = 'sbory-vykhod';
+  const CLIP_VERSION = { [TRIP_FILM]: '20261203-music1', [DEPARTURE_FILM]: '20261205-sbory2' };
+
+  function makeSceneVideo(name) {
+    const video = document.createElement('video');
+    video.className = 'pet-video pet-video-scene';
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = name !== DEPARTURE_FILM;
+    // Свой сведённый звук есть у дороги (40,6 с) и у выезда (32,8 с, микс 05.12) — оба по opt-in.
+    if (name === TRIP_FILM || name === DEPARTURE_FILM) video.dataset.tripSound = '1';
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.preload = 'auto';
+    video.src = `video/scenes/${name}.mp4?v=${CLIP_VERSION[name] ?? '20261202-original1'}`;
+    return video;
+  }
+
+  let lastTap = 0;
+
+  // Звук поезда только по opt-in: общий переключатель голоса включён и касание уже было.
+  // Снятие muted на iPhone — только в момент жеста, иначе ролик со звуком останавливается.
+  // На остальных платформах после первого взаимодействия со страницей звук возвращается сам —
+  // иначе после 33-секундного фильма выезда дорога начиналась бы немой (аудит 05.12).
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+  function syncTripSound() {
+    const clip = current?.querySelector('.pet-video-scene[data-trip-sound]');
+    if (!clip) return;
+    const voice = root.HVVoice;
+    const optedIn = Boolean(voice?.enabled && voice?.unlocked);
+    const activation = root.navigator.userActivation;
+    const gesture = activation ? activation.isActive : Date.now() - lastTap < 1500;
+    const allowed = gesture || (!isIOS && Boolean(activation?.hasBeenActive));
+    clip.muted = !(optedIn && allowed);
   }
 
   function stopTalking() {
@@ -54,6 +77,17 @@
   }
 
   function syncPlayback() {
+    if (current?.dataset.clip) {
+      const clip = current.querySelector('.pet-video-scene');
+      if (document.hidden || motion.matches) {
+        current.classList.remove('pet-live');
+        clip?.pause();
+      } else if (clip && !clip.ended) {
+        clip.play().catch(() => {});
+        syncTripSound();
+      }
+      return;
+    }
     if (current?.dataset.frame !== 'cat-home') return;
     const idle = current.querySelector('.pet-video-idle');
     const talk = current.querySelector('.pet-video-talk');
@@ -77,19 +111,20 @@
     setTimeout(() => layer.remove(), motion.matches ? 0 : 450);
   }
 
-  // Живой кот поверх чистого фона места. Если телефон не умеет WebGL — прежний неподвижный кадр.
-  function mountLive(stage, file, place) {
-    const key = `live:${place}`;
+  // Живой питомец поверх чистого фона места. Если телефон не умеет WebGL — неподвижный кадр.
+  function mountLive(stage, file, place, animal) {
+    const key = `live:${animal}:${place}`;
     if (current?.dataset.file === key) return true;
     const layer = document.createElement('div');
     layer.className = 'pet-layer pet-live-scene';
     layer.dataset.file = key;
     layer.dataset.frame = 'live-cat';
     layer.dataset.place = place;
+    layer.dataset.pet = animal;
     layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div><div class="live-host"></div>';
-    layer.querySelector('img').src = `img/bg/${place}.webp?v=1`;
+    layer.querySelector('img').src = `img/bg/${place}.webp?v=20261129-winter1`;
     const host = layer.querySelector('.live-host');
-    const cat = root.HVLiveCat?.create(host);
+    const cat = root.HVLiveCat?.create(host, animal);
     if (!cat) return false;
     stopTalking();
     stage.querySelector('.pet-previous')?.remove();
@@ -98,11 +133,62 @@
     stage.append(layer);
     current = layer;
     live = cat;
+    const fallback = () => {
+      if (current !== layer) return;
+      retire(layer);
+      current = null;
+      live = null;
+      mount(stage, file, { video: false, animal });
+    };
+    cat.videos.idle.addEventListener('error', fallback, { once: true });
+    setTimeout(() => { if (!cat.ready) fallback(); }, 6000);
     return true;
   }
 
-  function mount(stage, file, { video = true, live: place = null } = {}) {
-    if (place && mountLive(stage, file, place)) return;
+  function mountFullScene(stage, file, name) {
+    const key = `scene:${name}`;
+    if (current?.dataset.file === key) return;
+    stopTalking();
+    const previous = current;
+    stage.querySelector('.pet-previous')?.remove();
+    retire(previous);
+    live = null;
+    const layer = document.createElement('div');
+    layer.className = 'pet-layer pet-full-scene';
+    layer.dataset.file = key;
+    layer.dataset.frame = file.split('/').at(-1);
+    layer.dataset.video = 'true';
+    layer.dataset.clip = name;
+    layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div>';
+    const frame = layer.firstElementChild;
+    frame.firstElementChild.src = `img/scenes/${name}.webp?v=20261129-winter1`;
+    const clip = makeSceneVideo(name);
+    clip.addEventListener('playing', () => {
+      if (layer === current && !motion.matches && !document.hidden) layer.classList.add('pet-live');
+    });
+    clip.addEventListener('error', () => {
+      // Если фильм не загрузился, уезжаем в ту же живую карту, а не в статичный постер.
+      if (name === TRIP_FILM && layer === current) root.dispatchEvent(new CustomEvent('hvostik:trip-film-ended'));
+      // Незагрузившийся фильм выезда просто пропускаем: дальше сразу зацикленная дорога.
+      if (name === DEPARTURE_FILM && layer === current) root.dispatchEvent(new CustomEvent('hvostik:departure-ended'));
+      clip.remove();
+    });
+    // Выезд играется один раз: по окончании переходим к зацикленной дороге.
+    if (name === DEPARTURE_FILM) clip.addEventListener('ended', () => {
+      if (layer === current) root.dispatchEvent(new CustomEvent('hvostik:departure-ended'));
+    });
+    frame.append(clip);
+    stage.append(layer);
+    current = layer;
+    syncPlayback();
+  }
+
+  function mount(stage, file, { video = true, live: place = null, clip = null, animal = 'cat' } = {}) {
+    if (clip) {
+      mountFullScene(stage, file, clip);
+      return;
+    }
+    if (place && mountLive(stage, file, place, animal)) return;
     if (current?.dataset.file === file && current.dataset.video === String(video)) return;
     stopTalking();
     const previous = current;
@@ -116,8 +202,7 @@
     layer.dataset.video = String(video);
     layer.innerHTML = '<div class="pet-frame"><img alt="" draggable="false"></div>';
     const frame = layer.firstElementChild;
-    frame.firstElementChild.src = `img/${file}.webp?v=4`;
-    if (file.endsWith('-train')) frame.insertAdjacentHTML('beforeend', travelWindow());
+    frame.firstElementChild.src = `img/${file}.webp?v=20261129-winter1`;
     if (file === 'cat-home' && video) {
       const idle = makeVideo('idle');
       const talk = makeVideo('talk');
@@ -159,7 +244,7 @@
     stage.getAnimations().forEach((animation) => animation.cancel());
     if (motion.matches) return;
     if (live) {
-      // Настоящая реакция кота из ролика вместо покачивания картинки.
+      // Настоящая реакция из ролика вместо покачивания картинки.
       const clip = { head: 'pet', back: 'pet', belly: 'pet', eat: 'eat', love: 'joy', joy: 'joy' }[kind];
       if (clip) live.play(clip, true);
       return;
@@ -224,7 +309,21 @@
     setTimeout(() => burst.remove(), 720);
   }
 
+  // Повтор фильма поездки — только по явному действию владельца экрана, не автоматически.
+  function replayClip() {
+    const clip = current?.querySelector('.pet-video-scene');
+    if (!clip) return;
+    clip.currentTime = 0;
+    if (clip.paused) clip.play().catch(() => {});
+    syncTripSound();
+  }
+
   document.addEventListener('visibilitychange', syncPlayback);
+  const noteTap = () => { lastTap = Date.now(); syncTripSound(); };
+  root.addEventListener('pointerdown', noteTap, true);
+  root.addEventListener('keydown', noteTap, true);
+  root.addEventListener('touchend', noteTap, true);
+  root.addEventListener('hvostik:voice-mode', syncTripSound);
   motion.addEventListener('change', () => {
     if (motion.matches) stopTalking();
     syncPlayback();
@@ -234,15 +333,16 @@
     const node = current?.querySelector(live ? '.live-cat' : '.pet-frame');
     if (!node) return null;
     const r = node.getBoundingClientRect();
-    // У живого кота голова начинается ~на 24 % высоты кадра, лапы — на 98 %.
-    return live ? { top: r.top + r.height * .24, height: r.height * .74, left: r.left, width: r.width } : r;
+    // У кота голова начинается на 24 % кадра, у пса с высокими ушами — на 20 %.
+    const head = live?.species === 'dog' ? .2 : .24;
+    return live ? { top: r.top + r.height * head, height: r.height * (1 - head), left: r.left, width: r.width } : r;
   }
 
-  // Ролик-действие кота в месте: video/scenes/<имя>.mp4. Есть не для всех мест — тогда просто живой кот.
+  // Ролик-действие питомца в месте: video/scenes/<имя>.mp4. Иначе остаётся живой экран.
   function scene(name) {
     if (!live || !name || motion.matches) return false;
     return live.scene(`video/scenes/${name}.mp4`);
   }
 
-  root.HVPet = { mount, talk, stopTalking, react, fly, hearts, duration, isSwipe, body, scene, isLive: () => Boolean(live) };
+  root.HVPet = { mount, talk, stopTalking, react, fly, hearts, duration, isSwipe, body, scene, replayClip, isLive: () => Boolean(live) };
 })(globalThis);

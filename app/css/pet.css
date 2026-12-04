@@ -43,33 +43,12 @@
   top: calc(-100% * var(--photo-start, 0) / var(--photo-window));
   height: calc(100% / var(--photo-window));
 }
-/* Декоративные силуэты за окном поезда, не видео: дальний и ближний план движутся с разной скоростью. */
-.travel-window {
-  position: absolute;
-  inset: 0 56% 20% 0;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(90deg, #000 82%, transparent);
-}
-.travel-forest {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 200%;
-  height: 100%;
-  will-change: transform;
-  animation: forest-pass 8s linear infinite;
-}
-.travel-forest-far { height: 72%; color: #3e4a2c; opacity: .35; filter: blur(1.3px); animation-duration: 17s; }
-.travel-forest-mid { height: 88%; color: #554820; opacity: .5; filter: blur(.7px); animation-duration: 8s; }
-.travel-forest-near { height: 112%; color: #5c431f; opacity: .65; filter: blur(1.1px); animation-duration: 3.8s; }
-@keyframes forest-pass { to { transform: translateX(-50%); } }
-
 #screen[data-mode="sleep"] .pet-frame { filter: saturate(.72) brightness(.79); }
 
-/* Живой кот: чистый фон места + вырезанный из синего ролик поверх. */
+/* Цельный чёткий фон; размер и опора питомца совпадают со сценой места. */
 .pet-live-scene .pet-frame img { object-position: 50% 100%; }
 .live-host {
+  --paw-space: 2%;
   position: absolute;
   left: 50%;
   bottom: var(--cat-floor, 25%);
@@ -78,12 +57,17 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
+[data-pet="dog"] .live-host { --paw-space: 15%; }
+[data-place="tula"][data-pet="cat"] .live-host { --cat-floor: 12%; --cat-height: 55.4%; }
+[data-place="tula"][data-pet="dog"] .live-host { --cat-floor: 3.5%; --cat-height: 63.1%; }
+[data-place="tula-samovar"][data-pet="cat"] .live-host { --cat-floor: 14%; --cat-height: 55.4%; }
+[data-place="tula-samovar"][data-pet="dog"] .live-host { --cat-floor: 5.5%; --cat-height: 63.1%; }
 /* Тень под лапами: кот стоит на земле, а не висит в воздухе. */
 .live-host::before {
   position: absolute;
   left: 14%;
   right: 14%;
-  bottom: -1.5%;
+  bottom: calc(var(--paw-space) - 1.5%);
   height: 7%;
   border-radius: 50%;
   content: "";
@@ -100,7 +84,7 @@
   transition: opacity 300ms var(--ease);
 }
 .live-ready .live-cat { opacity: 1; }
-/* Ролик-действие в месте: на весь экран поверх фона и живого кота, тот же масштаб, что у фона. */
+/* Ролик-действие в месте: на весь экран поверх фона и живого питомца. */
 .scene-clip {
   position: absolute;
   inset: 0;
@@ -110,13 +94,13 @@
   object-position: 50% 100%;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 280ms var(--ease);
+  transition: opacity 400ms var(--ease);
 }
 .scene-clip.scene-on { opacity: 1; }
 .live-host:not(.live-ready)::before { opacity: 0; }
 
 .pet-video { opacity: 0; transition: opacity 240ms var(--ease); }
-.pet-live .pet-video-idle, .pet-talking .pet-video-talk { opacity: 1; }
+.pet-live .pet-video-idle, .pet-live .pet-video-scene, .pet-talking .pet-video-talk { opacity: 1; }
 .pet-speaking:not(.pet-talking) .pet-frame::after {
   position: absolute;
   left: 8%;
@@ -160,5 +144,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .travel-window { display: none; }
+  .pet-live-scene .pet-frame img, .scene-clip { transition: none; }
 }
+
+/* Субтитры реплик (включены по умолчанию, выключаются в меню) */
+.subtitle.caption { font-size: clamp(.92rem, 3.8vw, 1.04rem); animation: caption-in .25s ease-out; }
+@keyframes caption-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* Финал маршрута */
+#sheet[data-view="finale"] .sheet-content { display: grid; gap: 12px; }
+#sheet[data-view="finale"] .finale-route { color: #f5bd7f; font-weight: 600; }

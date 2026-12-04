@@ -1,5 +1,5 @@
 {
-  "_статус": "Людям открыты города с проверено = true: дорога Тула — Москва — Ярославль. Остальные скрыты до сверки по источникам.",
+  "_статус": "Зимний запуск: Москва — Тула. Остальные города отмечены «скоро», их проверенные тексты сохранены для следующих выпусков.",
   "_карта": {
     "контур": "Natural Earth 10m Admin 0 Countries, public domain: https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/",
     "geojson": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_countries.geojson",
@@ -54,7 +54,8 @@
         "to": "Тулу",
         "in": "Туле",
         "from": "Тулы"
-      }
+      },
+      "доступно": true
     },
     {
       "cost": 4,
@@ -99,7 +100,8 @@
         "to": "Сергиев Посад",
         "in": "Сергиевом Посаде",
         "from": "Сергиева Посада"
-      }
+      },
+      "доступно": false
     },
     {
       "cost": 4,
@@ -144,7 +146,8 @@
         "to": "Переславль-Залесский",
         "in": "Переславле-Залесском",
         "from": "Переславля-Залесского"
-      }
+      },
+      "доступно": false
     },
     {
       "cost": 4,
@@ -188,7 +191,8 @@
         "to": "Ростов",
         "in": "Ростове",
         "from": "Ростова"
-      }
+      },
+      "доступно": false
     },
     {
       "id": "yaroslavl",
@@ -235,7 +239,8 @@
         "to": "Ярославль",
         "in": "Ярославле",
         "from": "Ярославля"
-      }
+      },
+      "доступно": false
     },
     {
       "id": "kazan",
@@ -276,7 +281,8 @@
         "lat": 55.7946485,
         "lon": 49.1115022
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/3437391"
+      "coordinates_source": "https://www.openstreetmap.org/relation/3437391",
+      "доступно": false
     },
     {
       "id": "baikal",
@@ -316,7 +322,8 @@
         "lat": 53.6167299,
         "lon": 108.1307186
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/555716"
+      "coordinates_source": "https://www.openstreetmap.org/relation/555716",
+      "доступно": false
     },
     {
       "id": "veliky-ustyug",
@@ -357,7 +364,8 @@
         "lat": 60.7612852,
         "lon": 46.3014666
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/6944335"
+      "coordinates_source": "https://www.openstreetmap.org/relation/6944335",
+      "доступно": false
     },
     {
       "id": "spb",
@@ -399,7 +407,8 @@
         "lat": 59.9606739,
         "lon": 30.1586551
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/337422"
+      "coordinates_source": "https://www.openstreetmap.org/relation/337422",
+      "доступно": false
     },
     {
       "id": "murmansk",
@@ -439,7 +448,8 @@
         "lat": 68.970665,
         "lon": 33.07497
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/3374641"
+      "coordinates_source": "https://www.openstreetmap.org/relation/3374641",
+      "доступно": false
     },
     {
       "id": "sochi",
@@ -479,7 +489,8 @@
         "lat": 43.5854823,
         "lon": 39.723109
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1430508"
+      "coordinates_source": "https://www.openstreetmap.org/relation/1430508",
+      "доступно": false
     },
     {
       "id": "suzdal",
@@ -519,7 +530,8 @@
         "lat": 56.4193908,
         "lon": 40.4487893
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1390203"
+      "coordinates_source": "https://www.openstreetmap.org/relation/1390203",
+      "доступно": false
     },
     {
       "id": "kaliningrad",
@@ -560,7 +572,8 @@
         "lat": 54.710128,
         "lon": 20.5105838
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1674442"
+      "coordinates_source": "https://www.openstreetmap.org/relation/1674442",
+      "доступно": false
     },
     {
       "id": "vladivostok",
@@ -601,7 +614,8 @@
         "lat": 43.1150678,
         "lon": 131.8855768
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1704857"
+      "coordinates_source": "https://www.openstreetmap.org/relation/1704857",
+      "доступно": false
     },
     {
       "id": "novosibirsk",
@@ -643,7 +657,8 @@
         "lat": 55.0288307,
         "lon": 82.9226887
       },
-      "coordinates_source": "https://www.openstreetmap.org/relation/1751445"
+      "coordinates_source": "https://www.openstreetmap.org/relation/1751445",
+      "доступно": false
     }
   ]
 }

@@ -6,15 +6,20 @@
   const media = window.HVPet;
   const voice = window.HVVoice;
   const routes = window.HVRouteMap;
+  const quiz = window.HVQuiz;
+  const metrics = window.HVMetrics;
+  const ambience = window.HVAmbience;
   const home = { id: H.HOME_CITY_ID, name: 'Москва', tagline: 'Возвращение домой', coordinates: window.HVMap.home };
   const cities = [home, ...window.HV_CITIES];
   const openCities = cities.filter(({ id }) => H.isOpen(cities, id));
   const storageKey = 'hvostik.v1';
   const childKey = `${storageKey}.child`;
+  const subsKey = `${storageKey}.subs`;
   const query = new URLSearchParams(location.search);
   const guestMode = query.has('guest');
   const guest = guestMode ? H.decodeGuest(query.get('guest'), cities) : null;
   const checkMode = query.get('check') === '1';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const species = {
     cat: { label: 'Кот', name: 'Пряник' },
     dog: { label: 'Пёс', name: 'Бублик' },
@@ -80,12 +85,15 @@
   const treatIcon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="#ffdfa2" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${foodArt[id]}</svg>`;
   const city = (id) => cities.find((place) => place.id === id);
   const cityName = (id) => city(id)?.name ?? routes.stopName(id);
+  const paidCity = (id) => !['tula', 'sergiev-posad', 'yaroslavl'].includes(id);
   const cases = (id) => story.cases[id] ?? city(id)?.cases ?? { to: cityName(id), in: cityName(id) };
   const clock = (time) => new Date(time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const date = (time) => new Date(time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
 
   let pet = null;
   let child = false;
+  let subs = true;
+  try { subs = localStorage.getItem(subsKey) !== '0'; } catch { /* приватный режим: субтитры включены */ }
   let selected = 'cat';
   let draft = species.cat.name;
   let editing = false;
@@ -98,12 +106,16 @@
   let line = '';
   let lastFeeling;
   let helloTimer;
+  let autoTimer;
   let rideTimer;
   let lastStroke = -Infinity;
   let feeding = false;
   let hiddenSince = 0;
   let strokePointer;
   let subtitleVariant = new Map();
+  let quizFeedback = '';
+  let filmDone = false;
+  let homecoming = null;
 
   function store(key, value) {
     try {
@@ -145,17 +157,26 @@
     return text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
   }
 
-  function say(text) {
+  // then — что сделать, когда реплика договорена (автолистание вступления и рассказа в городе).
+  function say(text, then) {
     clearTimeout(helloTimer);
+    clearTimeout(autoTimer);
     line = text;
     const subtitle = $('#subtitle');
     if (subtitle) {
       subtitle.textContent = text;
       subtitle.hidden = !text;
     }
-    if (text) media.talk(text);
+    const recorded = Boolean(text) && voice.has(text, pet?.species);
+    if (text && (recorded || !then)) media.talk(text);
     else media.stopTalking();
-    if (!document.hidden && pet) voice.say(text, pet.species, { child });
+    const next = then ? () => { autoTimer = setTimeout(then, 700); } : null;
+    const done = () => { ambience.duck(false); next?.(); };
+    const playing = Boolean(text) && !document.hidden && pet && voice.say(text, pet.species, { child, onEnd: done });
+    ambience.duck(playing);
+    if (playing || !then) return;
+    // Без звука — по времени чтения субтитра; фраза без записи (своё имя) при скрытых субтитрах — сразу дальше.
+    autoTimer = setTimeout(then, recorded || subs ? Math.max(2200, voice.duration(text)) : 0);
   }
 
   function feeling(now = Date.now()) {
@@ -177,25 +198,45 @@
     return state === 'free' && H.isAsleep(pet, now) ? 'sleep' : state;
   }
 
-  function frameFor(view, animal, id) {
+  function frameFor(view, animal, id, activityId) {
+    if (view === 'select') return `scenes/train-${animal}-winter`;
     if (view === 'sleep') return `live/${animal}-night`;
     if (view === 'trip') return `live/${animal}-train`;
-    if (animal === 'cat' && id === 'tula') return view === 'call' ? 'live/cat-call-tula' : 'live/cat-story-tula';
+    if (id === 'tula') {
+      return activityId === 'tula-samovar'
+        ? `scenes/tula-samovar-${animal}-winter`
+        : `scenes/tula-arrive-${animal}-winter`;
+    }
     if (!id || id === home.id || view === 'select') return `${animal}-home`;
-    // Свои кадры города есть только в Туле; в остальных — дорожный кадр, а не домашний диван.
-    return animal === 'dog' && id === 'tula' ? 'tula' : `live/${animal}-train`;
+    // Свои зимние кадры есть только в Туле; в остальных городах — дорожный кадр.
+    return `live/${animal}-train`;
   }
 
-  // Живой кот (ролики Kling) — на чистых фонах дома и городов маршрута. Сон и дорога — прежние кадры.
+  // Живой питомец (ролики Kling) — на чистых фонах дома и городов маршрута. Сон — прежний кадр.
   const liveBackgrounds = { moscow: 'home', tula: 'tula', 'sergiev-posad': 'sergiev-posad', pereslavl: 'pereslavl', rostov: 'rostov', yaroslavl: 'yaroslavl' };
   // Свои места у занятий (музей самоваров — внутри, не у кремля).
   const activityBackgrounds = { 'tula-samovar': 'tula-samovar' };
   // Сюда добавляются только готовые файлы из video/scenes/, чтобы игра не запрашивала несуществующие ролики.
-  const sceneClips = { 'arrive:tula': 'tula-arrive' };
+  const sceneClips = {
+    'arrive:tula': { cat: 'tula-arrive-cat-winter', dog: 'tula-arrive-dog-winter' },
+    'tula-samovar': { cat: 'tula-samovar-cat-winter', dog: 'tula-samovar-dog-winter' },
+  };
+  // У кота чистовой фильм поездки 40,6 с со звуком: зациклен на всю дорогу (владелец 03.12), звук по opt-in; у пса пока прежний ролик.
+  const trainClips = { cat: 'train-cat-trip', dog: 'train-dog-winter' };
+  // Каждая поездка кота начинается с фильма выезда из дома (сборы + выход, один раз), затем — зацикленная дорога (владелец 05.12).
+  const departureClip = 'sbory-vykhod';
   function liveFor(view, animal, id, activityId) {
-    if (animal !== 'cat' || view === 'sleep' || view === 'trip') return null;
+    if (view === 'select' || view === 'sleep') return null;
+    // После фильма поездки кот остаётся живым в своём вагоне (фон `img/bg/train.webp`).
+    if (view === 'trip') return 'train';
+    const place = !id ? home.id : id;
+    if (animal === 'cat' && place === home.id) return null;
     if (activityId && activityBackgrounds[activityId]) return activityBackgrounds[activityId];
-    return liveBackgrounds[!id || view === 'select' ? home.id : id] ?? null;
+    return liveBackgrounds[place] ?? null;
+  }
+  function playScene(key) {
+    const name = sceneClips[key]?.[pet.species];
+    if (name) media.scene(name);
   }
 
   function action(label, id, { kind = 'primary', glyph, attrs = '' } = {}) {
@@ -243,9 +284,11 @@
     </header>`;
   }
 
-  const subtitle = () => `<p id="subtitle" class="sr-only" role="status" ${line ? '' : 'hidden'}>${toHtml(line)}</p>`;
+  const subtitleClass = () => subs ? 'subtitle caption' : 'sr-only';
+  const subtitle = () => `<p id="subtitle" class="${subtitleClass()}" role="status" ${line ? '' : 'hidden'}>${toHtml(line)}</p>`;
   const locationLabel = (id) => id === home.id ? 'Дома' : `в ${cases(id).in}`;
   const illustration = () => '<span class="media-caption">Иллюстрация</span>';
+  const aiVideo = () => '<span class="media-caption">ИИ-видео</span>';
 
   function dock(trip = false) {
     return `<nav class="dock" aria-label="Действия с питомцем">
@@ -265,11 +308,12 @@
   function selection() {
     return `<header class="scene-head select-head"><p class="wordmark">${icon('paw')} Хвостик</p></header>
       <div class="scene-bottom selection-bottom">
-        <h1 id="scene-title">Выбери попутчика</h1>
-        <div class="species-select">${round('Предыдущий питомец', 'swap', 'left')}
-          <div><strong>${species[selected].label}</strong><div class="species-dots" aria-hidden="true">
-            <i class="${selected === 'cat' ? 'current' : ''}"></i><i class="${selected === 'dog' ? 'current' : ''}"></i>
-          </div></div>${round('Следующий питомец', 'swap', 'right')}</div>
+        <h1 id="scene-title">${editing ? `Попутчик: ${toHtml(draft)}` : 'Знакомься, Пряник'}</h1>
+        ${editing ? `<div class="species-select"><div><strong>${species[selected].label} · настройки</strong><small>Дом, забота и три города</small></div></div>` : `
+          <div class="pet-options" aria-label="Выбор питомца">
+            <div class="pet-option is-open"><strong>Кот Пряник</strong><small>Доступен</small></div>
+            <div class="pet-option is-locked" aria-label="Пёс Бублик, платно, закрыто"><strong>Пёс Бублик</strong><small>Платно · закрыто</small></div>
+          </div>`}
         <form id="pet-form">
           <label for="pet-name">Имя попутчика</label>
           <input id="pet-name" name="pet-name" value="${toHtml(draft)}" maxlength="20" required autocomplete="off" enterkeyhint="done">
@@ -288,8 +332,7 @@
     const i = introIndex();
     return `${header(pet.name, 'Дома', { glyph: 'home' })}
       <div class="scene-bottom">${subtitle()}${dots(total, i)}
-        ${action(i === total - 1 ? 'Открыть карту' : 'Дальше', 'intro-next', { glyph: 'next' })}
-        ${i < total - 1 ? action('Пропустить', 'intro-skip', { kind: 'text-button' }) : ''}
+        ${action('Куда поедем?', 'intro-skip', { glyph: 'map', attrs: 'aria-haspopup="dialog"' })}
       </div>`;
   }
 
@@ -298,7 +341,9 @@
     const needs = H.needs(pet);
     if (needs[0] === 'hungry') return 'feed';
     if (needs[0] === 'sleepy') return 'rest';
-    return 'map';
+    if (pet.location === home.id) return 'map';
+    const seenAll = (story.activities[pet.location] ?? []).every((item) => pet.seen.includes(item.id));
+    return seenAll && story.quizzes?.[pet.location]?.length ? 'quiz' : 'activities';
   }
 
   function freeAction(now) {
@@ -306,14 +351,16 @@
     const [label, glyph] = {
       wake: ['Разбудить', 'moon'], feed: ['Покормить', 'bowl'],
       rest: ['Уложить спать', 'moon'], map: ['Куда поедем?', 'map'],
+      activities: ['Чем займёмся?', 'pin'], quiz: ['Сыграть в викторину', 'check'],
     }[id];
     return action(label, id, { glyph, attrs: id === 'map' || id === 'feed' ? 'aria-haspopup="dialog"' : '' });
   }
 
   function freeView(now) {
+    const gift = homecoming?.length ? `<div class="souvenir-reveal homecoming">${icon('stamp')}<div><small>Привёз домой</small><strong>${toHtml(homecoming.join(' и '))}</strong></div></div>` : '';
     return `${header(pet.name, locationLabel(pet.location), { status: true, menu: true })}
-      <div class="scene-bottom">${pet.location !== home.id || mode === 'sleep' ? illustration() : ''}
-        ${subtitle()}<div id="main-action">${freeAction(now)}</div>${dock()}
+      <div class="scene-bottom">${pet.location !== home.id || mode === 'sleep' ? (media.isLive() ? aiVideo() : illustration()) : ''}
+        ${gift}${subtitle()}<div id="main-action">${freeAction(now)}</div>${dock()}
       </div>`;
   }
 
@@ -323,8 +370,10 @@
     const total = H.routeKm(trip.from, trip.to, cities);
     const positions = stops.map((id, index) => total ? H.routeKm(trip.from, id, cities) / total : index / (stops.length - 1));
     const description = stops.map(cityName).join(' → ');
+    // Фильм закончился — кот остаётся живым в вагоне, фильм можно повторить по кнопке.
+    const replay = filmDone ? action('Показать фильм ещё раз', 'replay-trip', { kind: 'text-button replay-trip' }) : '';
     return `${header(pet.name, 'В дороге', { status: true, menu: true, glyph: 'train' })}
-      <div class="scene-bottom">${illustration()}${subtitle()}
+      <div class="scene-bottom${filmDone ? ' journey-bottom' : ''}">${aiVideo()}${subtitle()}
         <button class="route-thread" data-action="route" type="button" aria-haspopup="dialog"
           aria-label="Карта маршрута. ${toHtml(description)}. Позвоню около ${clock(trip.arriveAt)}">
           <span class="route-thread-head">${icon('train')} <strong>Позвоню около ${clock(trip.arriveAt)}</strong>${icon('right')}</span>
@@ -333,6 +382,7 @@
           <span class="thread-names"><span>${toHtml(cityName(trip.from))}</span><span>${toHtml(cityName(trip.to))}</span></span>
         </button>
         ${checkMode ? action('Ускорить поездку', 'accelerate', { kind: 'text-button' }) : ''}
+        ${replay}
         ${dock(true)}
       </div>`;
   }
@@ -344,7 +394,7 @@
   function callView() {
     const id = pet.arrival.cityId;
     return `<header class="scene-head call-head"><p class="call-live"><i></i>Видеозвонок</p></header>
-      <div class="scene-bottom call-bottom">${placeBanner(id, cityPlaces[id])}${illustration()}
+      <div class="scene-bottom call-bottom">${placeBanner(id, cityPlaces[id])}${aiVideo()}
         <h1 id="scene-title">${toHtml(pet.name)} · ${toHtml(cityName(id))}</h1>
         ${action('Ответить', 'answer', { kind: 'primary answer', glyph: 'phone' })}
       </div>`;
@@ -354,7 +404,7 @@
     const id = pet.arrival.cityId;
     const activities = H.activitiesFor(story, pet);
     return `${header(pet.name, locationLabel(id), { status: true, menu: true })}
-      <div class="scene-bottom choices-bottom">${illustration()}${subtitle()}
+      <div class="scene-bottom choices-bottom">${media.isLive() ? aiVideo() : illustration()}${subtitle()}
         <div class="activity-list">${activities.map((activity) => `
           <button class="activity" data-action="activity" data-id="${activity.id}" type="button">
             <span class="tile-icon">${icon(activity.done ? 'check' : 'pin')}</span>
@@ -377,13 +427,12 @@
     const souvenir = index === lines.length;
     return `${header(pet.name, activity.title, { glyph: 'stamp' })}
       <div class="scene-bottom story-bottom">
-        ${placeBanner(active.cityId, places[activity.id])}${illustration()}
+        ${placeBanner(active.cityId, places[activity.id])}${sceneClips[activity.id]?.[pet.species] || media.isLive() ? aiVideo() : illustration()}
         ${souvenir ? `<div class="souvenir-reveal">${icon('stamp')}<div><small>Сувенир</small>
           <strong>${toHtml(activity.souvenir.name)}</strong></div></div>` : subtitle()}
         ${dots(lines.length, index)}
-        ${action(souvenir ? replay ? 'Вернуться в дневник' : 'Положить в дневник' : 'Дальше',
-          souvenir ? 'finish-story' : 'next-story', { glyph: souvenir ? 'book' : 'next' })}
-        ${replay && !souvenir ? action('Вернуться в дневник', 'finish-story', { kind: 'text-button' }) : ''}
+        ${souvenir ? action(replay ? 'Вернуться в дневник' : 'Положить в дневник', 'finish-story', { glyph: 'book' })
+          : action('Пропустить рассказ', 'skip-story', { kind: 'text-button' })}
       </div>`;
   }
 
@@ -397,7 +446,8 @@
 
   function paintNote() {
     const note = pet?.roadPostcard;
-    noteCard.hidden = !note || !['trip', 'call', 'choose', 'free', 'sleep'].includes(mode);
+    // Весточка — только пока питомец в дороге; по приезде она уже прочитана голосом и не закрывает экран.
+    noteCard.hidden = !note || mode !== 'trip';
     if (noteCard.hidden) return;
     if (noteCard.dataset.stamp === String(note.at)) return;
     noteCard.dataset.stamp = note.at;
@@ -410,12 +460,15 @@
   function paint({ focus = false } = {}) {
     const now = Date.now();
     mode = currentMode(now);
+    if (mode !== 'trip') filmDone = false;
     const animal = mode === 'select' ? selected : guestMode ? guest?.species ?? 'cat' : pet.species;
     const id = guestMode ? guest?.cityId : replay?.cityId ?? pet?.location;
     const activityId = mode === 'scene' || mode === 'replay' ? (replay ?? pet.scene)?.activityId : null;
-    media.mount(art, frameFor(mode, animal, id), {
+    media.mount(art, frameFor(mode, animal, id, activityId), {
       video: mode !== 'guest' && id === home.id && mode !== 'select',
       live: liveFor(mode, animal, id, activityId),
+      clip: mode === 'trip' && !filmDone ? (animal === 'cat' && !pet.trip.departureSeen && !reducedMotion.matches ? departureClip : trainClips[animal]) : null,
+      animal,
     });
     art.dataset.fur = mode === 'select' || guestMode ? '' : pet.color;
     screen.dataset.mode = mode;
@@ -423,9 +476,9 @@
     const strokeable = ['free', 'trip', 'sleep', 'choose'].includes(mode);
     const playable = mode === 'scene' || mode === 'replay';
     const more = playable && sceneInfo().index < sceneInfo().lines.length;
-    touch.hidden = !strokeable && !more && mode !== 'select';
-    touch.dataset.gesture = strokeable ? 'stroke' : more ? 'next' : 'swap';
-    touch.setAttribute('aria-label', strokeable ? 'Погладить питомца' : more ? 'Следующая реплика' : 'Сменить питомца');
+    touch.hidden = !strokeable && !more;
+    touch.dataset.gesture = strokeable ? 'stroke' : more ? 'next' : '';
+    touch.setAttribute('aria-label', strokeable ? 'Погладить питомца' : more ? 'Следующая реплика' : '');
     controls.innerHTML = ({
       select: selection, intro: introView, free: freeView, sleep: freeView, trip: tripView,
       call: callView, choose: choicesView, scene: storyView, replay: storyView, guest: guestView,
@@ -433,6 +486,9 @@
     paintRings();
     paintNote();
     paintTravel(now);
+    // В живом вагоне поезд продолжает звучать; в остальных состояниях тишина фона.
+    if (mode === 'trip' && filmDone && pet?.species === 'cat') ambience.start();
+    else ambience.stop();
     if (focus && !dialog.open) {
       const title = $('#scene-title');
       title.tabIndex = -1;
@@ -441,17 +497,25 @@
   }
 
   function startSceneSpeech(now = Date.now()) {
-    if (mode === 'intro') say(phrase('intro', { name: pet.name }, introIndex()));
+    if (mode === 'intro') {
+      const last = introIndex() === story.voice[pet.species].intro.length - 1;
+      say(phrase('intro', { name: pet.name }, introIndex()), last ? null : introNext);
+    } else if (mode === 'choose' && pet.arrival.source === 'explore') say(phrase('explore'));
     else if (mode === 'choose') say(phrase('call', { in: cases(pet.arrival.cityId).in }));
-    else if (mode === 'scene' || mode === 'replay') say(sceneInfo().lines[sceneInfo().index] ?? '');
+    else if (mode === 'scene' || mode === 'replay') {
+      const { lines, index } = sceneInfo();
+      say(lines[index] ?? '', index < lines.length ? nextStory : null);
+    }
     else if (mode === 'trip') say(phrase('road', { to: cases(pet.trip.to).to, time: clock(pet.trip.arriveAt) }));
     else if (mode === 'free' || mode === 'sleep') say(feeling(now));
   }
 
   function transition({ focus = true, speak = true } = {}) {
     clearTimeout(helloTimer);
+    clearTimeout(autoTimer);
     line = '';
     voice.stop();
+    ambience.duck(false);
     media.stopTalking();
     paint({ focus });
     if (speak) startSceneSpeech();
@@ -472,6 +536,7 @@
 
   function captureRoadNote(now) {
     if (!H.roadNoteDue(pet, now)) return;
+    if (now >= pet.trip.arriveAt) return; // весточка — только в пути, не в момент прибытия
     const trip = pet.trip;
     const noteText = story.roadNotes[trip.to]?.[pet.species];
     const postcard = noteText
@@ -487,10 +552,16 @@
     if (!pet?.trip || guestMode) return false;
     captureRoadNote(now);
     if (now >= pet.trip.arriveAt) {
+      const from = pet.trip.from;
       save(H.arrive(H.tick(pet, now), now).pet);
+      if (pet.location === home.id) {
+        homecoming = pet.souvenirs.filter((item) => item.cityId === from).map((item) => item.name);
+      }
       if (sheet && !initial) closeSheet(false);
       if (!initial) transition({ focus: !editing });
       if (H.stateOf(pet) === 'call') ringPhone();
+      if (!initial && homecoming?.length) say(phrase('after', {}, 1));
+      if (!initial) maybeFinale();
       return true;
     }
     paintTravel(now);
@@ -543,7 +614,7 @@
     const open = H.isOpen(cities, place.id);
     return `<button type="button" class="city-chip" data-action="city" data-id="${place.id}"
       aria-pressed="${selectedCity === place.id}" ${open ? '' : 'data-closed'}>
-      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : '<small>Скоро</small>'}
+      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : paidCity(place.id) ? '<small>Платно</small>' : '<small>Скоро</small>'}
     </button>`;
   }
 
@@ -564,7 +635,7 @@
       if (check.reason === 'tired') extra += action('Уложить спать', 'rest', { glyph: 'moon' });
       if (check.reason === 'nap') extra += action('Разбудить', 'wake', { glyph: 'moon' });
     } else if (check.reason === 'here') extra = '<p class="map-response">Я здесь</p>';
-    else if (check.reason === 'closed') extra = '<p class="map-response">Скоро</p>';
+    else if (check.reason === 'closed') extra = `<p class="map-response">${paidCity(place.id) ? 'Платно · пока закрыто' : 'Скоро'}</p>`;
     return `<h2 id="sheet-title" tabindex="-1">Куда поедем?</h2>
       <div class="map-layout">
         ${routes.destinations(openCities, pet, place.id)}
@@ -575,7 +646,7 @@
         ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км <span></span> ${mapDuration(km)}</p>` : ''}
         ${extra}
       </article>
-      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>Скоро на карте</summary>
+      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>Ещё города — скоро и платно</summary>
         ${routes.overview(future, selectedCity)}
         <div class="city-list">${future.map(cityChip).join('')}</div>
       </details>`;
@@ -596,16 +667,24 @@
     const passport = H.passport(pet, cities);
     const pending = pet.scene && H.findActivity(story, pet.scene.activityId)?.souvenir.id;
     const souvenirs = pet.souvenirs.filter(({ id }) => id !== pending);
+    const badges = pet.badges ?? [];
+    // Одна запись на город: сувенир и результат викторины рядом, а не разрозненные отметки.
+    const towns = [...new Set(souvenirs.map((item) => item.cityId))];
+    const badgeFor = (id) => badges.find((badge) => badge.cityId === id);
     return `<h2 id="sheet-title" tabindex="-1">Дневник</h2>
-      ${souvenirs.length ? `<div class="souvenir-list">${souvenirs.map((item) => {
-        const body = `<span class="stamp-icon">${icon('stamp')}</span><span><strong>${toHtml(item.name)}</strong>
-          <small>${toHtml(cityName(item.cityId))} · ${date(item.at)}</small></span>`;
-        return H.findActivity(story, item.id)
-          ? `<button type="button" class="postcard" data-action="replay" data-id="${toHtml(item.id)}">${body}${icon('right')}</button>`
-          : `<div class="postcard">${body}</div>`;
-      }).join('')}</div>` : '<p class="empty-diary">Первый сувенир появится после рассказа в городе.</p>'}
+      ${souvenirs.length ? `<div class="souvenir-list">${towns.map((town) => `
+        <section class="passport diary-city"><h3>${toHtml(cityName(town))}</h3>
+          ${souvenirs.filter((item) => item.cityId === town).map((item) => {
+            const body = `<span class="stamp-icon">${icon('stamp')}</span><span><strong>${toHtml(item.name)}</strong>
+              <small>${toHtml(cityName(item.cityId))} · ${date(item.at)}</small></span>`;
+            return H.findActivity(story, item.id)
+              ? `<button type="button" class="postcard" data-action="replay" data-id="${toHtml(item.id)}">${body}${icon('right')}</button>`
+              : `<div class="postcard">${body}</div>`;
+          }).join('')}
+          ${badgeFor(town) ? `<div class="passport-route"><span>Знаток города — ${toHtml(cityName(town))}</span><small>${date(badgeFor(town).at)}</small></div>` : ''}
+        </section>`).join('')}</div>` : '<p class="empty-diary">Первый сувенир появится после рассказа в городе.</p>'}
       <section class="passport"><h3>Паспорт маршрутов</h3>
-        <p>${passport.visitedCount} из ${passport.total} городов · Сувениры — ${passport.souvenirCount}</p>
+        <p>${passport.visitedCount} из ${passport.total} ${passport.total === 1 ? 'города' : 'городов'} · Сувениры — ${passport.souvenirCount}</p>
         ${passport.routes.map((route) => `<div class="passport-route"><span>${toHtml(route.name)}</span>
           <small>${route.done} / ${route.total}</small><progress aria-label="${toHtml(route.name)}" value="${route.done}" max="${route.total}"></progress>
         </div>`).join('')}
@@ -617,10 +696,72 @@
       <div class="settings">
         ${action('Выбор питомца', 'select', { kind: 'setting', glyph: 'paw' })}
         <label class="setting">${icon('heart')}<span>Детский режим</span><input type="checkbox" id="child-mode" ${child ? 'checked' : ''}></label>
+        <label class="setting">${icon('book')}<span>Субтитры</span><input type="checkbox" id="subs-mode" ${subs ? 'checked' : ''}></label>
         <label class="setting">${icon('phone')}<span>Голос питомца</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
+        ${action('Счёт для теста', 'metrics', { kind: 'setting', glyph: 'check' })}
         ${action('В гости', 'share', { kind: 'setting', glyph: 'mail' })}
         ${action('Сбросить путешествие', 'reset', { kind: 'setting danger' })}
       </div>`;
+  }
+
+  function quizSheet() {
+    const id = pet.location;
+    const questions = story.quizzes?.[id] ?? [];
+    const current = quiz.state(pet, id);
+    if (!questions.length) return '<h2 id="sheet-title" tabindex="-1">Викторина</h2><p>Вопросы для этого города готовятся.</p>';
+    if (current.done) {
+      return `<h2 id="sheet-title" tabindex="-1">Викторина пройдена!</h2>
+        <div class="souvenir-reveal quiz-complete">${icon('stamp')}<div><small>Награда</small>
+          <strong>Знаток города — ${toHtml(cityName(id))}</strong><small>${current.correct} из ${questions.length} правильных ответов</small></div></div>
+        <p>Значок уже лежит в дневнике.</p>${action('Открыть дневник', 'diary', { glyph: 'book' })}`;
+    }
+    const question = questions[current.index];
+    return `<h2 id="sheet-title" tabindex="-1">Викторина · ${toHtml(cityName(id))}</h2>
+      <p class="quiz-progress">Вопрос ${current.index + 1} из ${questions.length}. Ошибаться можно — ${toHtml(pet.name)} подскажет.</p>
+      <p class="quiz-question">${toHtml(question.question)}</p>
+      <div class="activity-list">${question.options.map((option, index) => `
+        <button class="activity" data-action="quiz-answer" data-id="${index}" type="button">
+          <span class="tile-icon">${icon('paw')}</span><span><strong>${toHtml(option)}</strong></span>${icon('right')}
+        </button>`).join('')}</div>
+      ${quizFeedback ? `<p class="quiz-feedback" role="status">${toHtml(quizFeedback)}</p>` : ''}`;
+  }
+
+  function metricsSheet() {
+    const counts = metrics.summary();
+    const rows = [['Дошёл до конца города', 'city-complete'], ['Прошёл викторину', 'quiz-complete'], ['Вернулся на следующий день', 'return-next-day']];
+    return `<h2 id="sheet-title" tabindex="-1">Счёт для теста</h2>
+      <p class="map-response">Только на этом устройстве. Без имени ребёнка и без отправки данных.</p>
+      <section class="passport">${rows.map(([label, key]) => `<div class="passport-route"><span>${label}</span><small>${counts[key]}</small></div>`).join('')}</section>`;
+  }
+
+  // Маршрут запуска пройден: города посещены, занятия и викторины сделаны, питомец дома.
+  function routeComplete() {
+    if (!pet || pet.trip || pet.location !== home.id) return false;
+    const towns = openCities.filter(({ id }) => id !== home.id);
+    return towns.length > 0 && towns.every(({ id }) => pet.visited.includes(id)
+      && (story.activities[id] ?? []).every((item) => pet.seen.includes(item.id))
+      && quiz.completed(pet, id, story));
+  }
+
+  function finaleSheet() {
+    const towns = openCities.filter(({ id }) => id !== home.id);
+    const soon = cities.filter(({ id }) => !H.isOpen(cities, id) && !paidCity(id)).map(({ name }) => name);
+    const paid = cities.filter(({ id }) => !H.isOpen(cities, id) && paidCity(id)).map(({ name }) => name);
+    const done = pet.souvenirs.filter(({ cityId }) => towns.some(({ id }) => id === cityId)).map(({ name }) => `«${name}»`);
+    return `<h2 id="sheet-title" tabindex="-1">Маршрут пройден!</h2>
+      <p class="finale-route">${towns.map(({ name }) => `Москва — ${toHtml(name)}`).join(', ')}</p>
+      <p>Сувениры ${toHtml(done.join(' и '))} лежат в дневнике — рассказы можно пересмотреть.</p>
+      ${soon.length ? `<p>Скоро поедем: ${toHtml(soon.join(', '))}.</p>` : ''}
+      ${paid.length > 3 ? `<p>Ещё ${paid.length} городов — платно.</p>` : paid.length ? `<p>Ещё города — платно: ${toHtml(paid.join(', '))}.</p>` : ''}
+      <p>А пока ${toHtml(pet.name)} дома: корми, гладь и заглядывай вечером.</p>
+      ${action('Открыть дневник', 'diary', { glyph: 'book' })}
+      ${action('Остаться с питомцем', 'close-sheet', { kind: 'text-button' })}`;
+  }
+
+  function maybeFinale() {
+    if (!routeComplete() || pet.finaleSeen || dialog.open || mode !== 'free' && mode !== 'sleep') return;
+    save({ ...pet, finaleSeen: true });
+    openSheet('finale');
   }
 
   function guestLink() {
@@ -634,7 +775,8 @@
   function drawSheet() {
     dialog.dataset.view = sheet;
     content.innerHTML = ({
-      map: mapSheet, feed: feedSheet, diary: diarySheet, menu: menuSheet,
+      map: mapSheet, feed: feedSheet, diary: diarySheet, menu: menuSheet, finale: finaleSheet,
+      quiz: quizSheet, metrics: metricsSheet,
       route: () => routes.render(pet.trip.from, pet.trip.to, cities),
       share: () => `<h2 id="sheet-title" tabindex="-1">В гости</h2><p class="share-caption">${toHtml(pet.name)} · ${toHtml(cityName(pet.location))}</p>
         <label class="sr-only" for="guest-link">Гостевая ссылка</label><input id="guest-link" readonly value="${toHtml(guestLink())}">
@@ -648,6 +790,7 @@
 
   function openSheet(view, opener = document.activeElement) {
     if (view === 'map') selectedCity = openCities.find(({ id }) => id !== pet.location).id;
+    if (view === 'quiz') quizFeedback = '';
     if (!dialog.open) focusBack = opener;
     sheet = view;
     drawSheet();
@@ -673,14 +816,18 @@
     if (!H.isOpen(cities, id)) $('.city-card').scrollIntoView({ block: 'nearest' });
   }
 
-  function swap(_, target) {
-    const old = selected;
-    selected = selected === 'cat' ? 'dog' : 'cat';
-    if (draft === species[old].name) draft = species[selected].name;
-    const focused = document.activeElement === target ? target.getAttribute('aria-label') : '';
-    paint();
-    $('.species-select strong').setAttribute('aria-live', 'polite');
-    if (focused) $(`.species-select [aria-label="${focused}"]`)?.focus({ preventScroll: true });
+  function introNext() {
+    if (mode !== 'intro' || dialog.open) return;
+    if (introIndex() >= story.voice[pet.species].intro.length - 1) return;
+    save({ ...pet, introLine: introIndex() + 1 });
+    transition({ focus: false });
+  }
+
+  function skipStory() {
+    const { active, lines } = sceneInfo();
+    if (replay) replay = { ...active, line: lines.length };
+    else save({ ...pet, scene: { ...active, line: lines.length } });
+    transition();
   }
 
   function completeIntro() {
@@ -696,6 +843,8 @@
       drawSheet();
       return;
     }
+    filmDone = false;
+    homecoming = null;
     save(H.startTrip(pet, selectedCity, cities, now));
     closeSheet(false);
     transition({ speak: false });
@@ -792,6 +941,7 @@
   }
 
   function nextStory() {
+    if (!['scene', 'replay'].includes(mode) || dialog.open) return;
     const { active, lines, index } = sceneInfo();
     if (index >= lines.length) return;
     const next = { ...active, line: index + 1 };
@@ -809,6 +959,9 @@
       return;
     }
     save(H.closeScene(pet));
+    if (pet.location !== home.id && (story.activities[pet.location] ?? []).every((item) => pet.seen.includes(item.id))) {
+      metrics.record('city-complete', pet.location);
+    }
     transition({ speak: false });
     lastFeeling = H.feeling(pet, Date.now());
     media.react(art, 'joy');
@@ -822,7 +975,7 @@
     replay = { activityId: id, cityId: item.cityId, line: 0 };
     closeSheet(false);
     transition();
-    media.scene(sceneClips[id]);
+    playScene(id);
   }
 
   async function copyLink() {
@@ -839,15 +992,7 @@
   }
 
   const actions = {
-    swap,
     'cancel-select': () => { editing = false; transition(); },
-    'intro-next': () => {
-      if (introIndex() === story.voice[pet.species].intro.length - 1) completeIntro();
-      else {
-        save({ ...pet, introLine: introIndex() + 1 });
-        transition();
-      }
-    },
     'intro-skip': completeIntro,
     'close-sheet': () => closeSheet(),
     'close-note': () => {
@@ -859,6 +1004,19 @@
     eat,
     map: (_, target) => openSheet('map', target),
     route: (_, target) => openSheet('route', target),
+    quiz: (_, target) => openSheet('quiz', target),
+    'quiz-answer': (id) => {
+      const result = quiz.answer(pet, pet.location, Number(id), story, Date.now());
+      if (!result.changed) return;
+      save(result.pet);
+      quizFeedback = result.ok ? '' : result.question.hint;
+      if (result.done) {
+        metrics.record('quiz-complete', pet.location);
+        media.react(art, 'joy');
+      }
+      drawSheet();
+    },
+    metrics: (_, target) => openSheet('metrics', target),
     diary: (_, target) => openSheet('diary', target),
     menu: (_, target) => openSheet('menu', target),
     feeling: () => say(feeling()),
@@ -869,18 +1027,28 @@
     wake,
     answer: () => {
       const cityId = pet.arrival?.cityId;
-      save(H.answerCall(pet));
+      save({ ...H.answerCall(pet), roadPostcard: null });
       transition();
-      media.scene(sceneClips[`arrive:${cityId}`]);
+      playScene(`arrive:${cityId}`);
+    },
+    activities: () => {
+      const result = H.explore(pet, Date.now());
+      if (result.changed) { save(result.pet); transition(); }
     },
     activity: (id) => {
       const now = Date.now();
       const result = H.doActivity(H.tick(pet, now), id, story, now);
-      if (result.changed) { save(result.pet); transition(); media.scene(sceneClips[id]); }
+      if (result.changed) { save(result.pet); transition(); playScene(id); }
     },
-    'next-story': nextStory,
+    'skip-story': skipStory,
     'finish-story': finishStory,
     replay: replayStory,
+    'replay-trip': () => {
+      if (mode !== 'trip') return;
+      filmDone = false;
+      transition({ focus: false, speak: false });
+      media.replayClip();
+    },
     select: () => {
       closeSheet(false);
       selected = pet.species;
@@ -898,6 +1066,7 @@
       lastStroke = -Infinity;
       lastFeeling = undefined;
       subtitleVariant = new Map();
+      homecoming = null;
       editing = false;
       selected = 'cat';
       draft = species.cat.name;
@@ -909,10 +1078,27 @@
     const target = event.target.closest('[data-action]');
     if (target) actions[target.dataset.action]?.(target.dataset.id, target);
   });
+  window.addEventListener('hvostik:trip-film-ended', () => {
+    if (mode !== 'trip' || filmDone) return;
+    filmDone = true;
+    transition({ focus: false, speak: false });
+  });
+  window.addEventListener('hvostik:departure-ended', () => {
+    // Выезд показан (или не загрузился) — запоминаем в поездке, чтобы не повторять после перезагрузки.
+    if (mode !== 'trip' || !pet?.trip || pet.trip.departureSeen) return;
+    save({ ...pet, trip: { ...pet.trip, departureSeen: true } });
+    transition({ focus: false, speak: false });
+  });
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeSheet(); });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) closeSheet(); });
   document.addEventListener('change', (event) => {
     if (event.target.id === 'voice-mode') voice.setEnabled(event.target.checked);
+    if (event.target.id === 'subs-mode') {
+      subs = event.target.checked;
+      store(subsKey, subs ? '1' : '0');
+      const caption = $('#subtitle');
+      if (caption) caption.className = subtitleClass();
+    }
     if (event.target.id !== 'child-mode') return;
     child = event.target.checked;
     store(childKey, child ? '1' : '0');
@@ -949,15 +1135,13 @@
   });
   touch.addEventListener('pointerup', (event) => {
     if (event.pointerId !== strokePointer?.id) return;
-    const { x, y, gesture } = strokePointer;
+    const { gesture } = strokePointer;
     strokePointer = null;
-    if (gesture === 'swap' && media.isSwipe('side', event.clientX - x, event.clientY - y)) swap();
   });
   touch.addEventListener('pointercancel', () => { strokePointer = null; });
   touch.addEventListener('click', (event) => {
     if (touch.dataset.gesture === 'next') nextStory();
     if (event.detail !== 0) return;
-    if (touch.dataset.gesture === 'swap') swap();
     if (touch.dataset.gesture === 'stroke') {
       const frame = touch.getBoundingClientRect();
       stroke(frame.left + frame.width / 2, frame.top + frame.height / 5);
@@ -978,10 +1162,12 @@
   });
 
   const now = Date.now();
+  metrics.visit(now);
   const absence = load(now);
   travelPulse(now, true);
   transition({ focus: false, speak: absence <= 30 * 60000 || !['free', 'sleep', 'trip'].includes(currentMode(now)) });
   if (absence > 30 * 60000) greet();
+  maybeFinale();
   setInterval(() => {
     if (!document.hidden) refresh(Date.now());
   }, 60000);

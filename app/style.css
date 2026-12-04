@@ -255,6 +255,13 @@ h1, h2 { overflow-wrap: anywhere; }
   justify-self: center;
 }
 .species-select strong { font-weight: 650; color: #ffdab0; }
+.species-select small { display: block; color: var(--muted); font-size: .72rem; }
+.pet-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.pet-option { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #2b221d; text-align: center; }
+.pet-option strong, .pet-option small { display: block; overflow-wrap: anywhere; }
+.pet-option small { margin-top: 3px; color: var(--muted); font-size: .72rem; }
+.pet-option.is-open { border-color: #e5b485a6; background: #4b3829; }
+.pet-option.is-locked { border-style: dashed; opacity: .62; }
 .species-dots, .story-dots { display: flex; justify-content: center; gap: 6px; }
 .species-dots { margin-top: 5px; }
 .species-dots i, .story-dots i { width: 5px; height: 5px; border-radius: 8px; background: #f5dec64d; }
@@ -326,6 +333,9 @@ input:not([type="checkbox"]) {
   color: var(--muted);
   font-size: .76rem;
 }
+.quiz-progress { margin: 0; color: var(--muted); font-size: .8rem; }
+.quiz-question { margin: 4px 0; color: #ffe3b5; font-size: 1.08rem; line-height: 1.35; }
+.quiz-feedback { padding: 9px 10px; border-left: 3px solid var(--gold); background: #64452c55; color: #f5dfc5; }
 .tile-icon, .stamp-icon, .souvenir-reveal > svg {
   display: grid;
   place-items: center;
@@ -718,4 +728,15 @@ input:not([type="checkbox"]) {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* После фильма поездки кот остаётся живым в вагоне; повтор фильма — вторичная кнопка. */
+.scene-bottom.journey-bottom { padding-top: 12px; }
+.replay-trip {
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 18px;
+  background: #2a211a;
+  color: var(--ink);
 }
