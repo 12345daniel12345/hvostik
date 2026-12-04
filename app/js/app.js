@@ -554,6 +554,7 @@
     if (now >= pet.trip.arriveAt) {
       const from = pet.trip.from;
       save(H.arrive(H.tick(pet, now), now).pet);
+      globalThis.HVMetrika?.goal('arrive');
       if (pet.location === home.id) {
         homecoming = pet.souvenirs.filter((item) => item.cityId === from).map((item) => item.name);
       }
@@ -846,6 +847,7 @@
     filmDone = false;
     homecoming = null;
     save(H.startTrip(pet, selectedCity, cities, now));
+    globalThis.HVMetrika?.goal('depart');
     closeSheet(false);
     transition({ speak: false });
     say(phrase('depart', { to: cases(pet.trip.to).to }));
@@ -1012,6 +1014,7 @@
       quizFeedback = result.ok ? '' : result.question.hint;
       if (result.done) {
         metrics.record('quiz-complete', pet.location);
+        globalThis.HVMetrika?.goal('quiz_done');
         media.react(art, 'joy');
       }
       drawSheet();
@@ -1118,6 +1121,7 @@
     }
     const profile = H.newPet({ name: input.value, species: selected, color: pet?.color });
     save(editing ? { ...pet, name: profile.name, species: profile.species } : profile);
+    if (!editing) globalThis.HVMetrika?.goal('launch'); // первый запуск — создание попутчика, не переименование
     editing = false;
     media.stopTalking();
     transition();
@@ -1163,6 +1167,7 @@
 
   const now = Date.now();
   metrics.visit(now);
+  globalThis.HVMetrika?.init();
   const absence = load(now);
   travelPulse(now, true);
   transition({ focus: false, speak: absence <= 30 * 60000 || !['free', 'sleep', 'trip'].includes(currentMode(now)) });
