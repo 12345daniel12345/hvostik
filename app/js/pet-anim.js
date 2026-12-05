@@ -33,7 +33,7 @@
   const TRIP_FILM = 'train-cat-trip';
   // Фильм выезда из дома (сборы + выход, 32,8 с): один раз в начале поездки кота, без петли, затем дорога (владелец 05.12).
   const DEPARTURE_FILM = 'sbory-vykhod';
-  const CLIP_VERSION = { [TRIP_FILM]: '20261203-music1', [DEPARTURE_FILM]: '20261205-sbory2' };
+  const CLIP_VERSION = { [TRIP_FILM]: '20261203-music1', [DEPARTURE_FILM]: '20261205-sbory3' };
 
   function makeSceneVideo(name) {
     const video = document.createElement('video');
