@@ -343,7 +343,9 @@
     if (needs[0] === 'sleepy') return 'rest';
     if (pet.location === home.id) return 'map';
     const seenAll = (story.activities[pet.location] ?? []).every((item) => pet.seen.includes(item.id));
-    return seenAll && story.quizzes?.[pet.location]?.length ? 'quiz' : 'activities';
+    if (!seenAll) return 'activities';
+    const quizDone = (pet.badges ?? []).some((badge) => badge.cityId === pet.location);
+    return story.quizzes?.[pet.location]?.length && !quizDone ? 'quiz' : 'map';
   }
 
   function freeAction(now) {
@@ -467,7 +469,7 @@
     media.mount(art, frameFor(mode, animal, id, activityId), {
       video: mode !== 'guest' && id === home.id && mode !== 'select',
       live: liveFor(mode, animal, id, activityId),
-      clip: mode === 'trip' && !filmDone ? (animal === 'cat' && !pet.trip.departureSeen && !reducedMotion.matches ? departureClip : trainClips[animal]) : null,
+      clip: mode === 'trip' && !filmDone ? (animal === 'cat' && pet.trip.from === home.id && !pet.trip.departureSeen && !reducedMotion.matches ? departureClip : trainClips[animal]) : null,
       animal,
     });
     art.dataset.fur = mode === 'select' || guestMode ? '' : pet.color;
@@ -692,6 +694,8 @@
       </section>`;
   }
 
+  const APP_VERSION = '1.0';
+
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>
       <div class="settings">
@@ -702,7 +706,8 @@
         ${action('Счёт для теста', 'metrics', { kind: 'setting', glyph: 'check' })}
         ${action('В гости', 'share', { kind: 'setting', glyph: 'mail' })}
         ${action('Сбросить путешествие', 'reset', { kind: 'setting danger' })}
-      </div>`;
+      </div>
+      <p class="app-version">Хвостик · версия ${APP_VERSION}</p>`;
   }
 
   function quizSheet() {
@@ -748,7 +753,7 @@
     const towns = openCities.filter(({ id }) => id !== home.id);
     const soon = cities.filter(({ id }) => !H.isOpen(cities, id) && !paidCity(id)).map(({ name }) => name);
     const paid = cities.filter(({ id }) => !H.isOpen(cities, id) && paidCity(id)).map(({ name }) => name);
-    const done = pet.souvenirs.filter(({ cityId }) => towns.some(({ id }) => id === cityId)).map(({ name }) => `«${name}»`);
+    const done = pet.souvenirs.filter(({ cityId }) => towns.some(({ id }) => id === cityId)).map(({ name }) => (name.includes('«') ? name : `«${name}»`));   // без «кавычек в кавычках»
     return `<h2 id="sheet-title" tabindex="-1">Маршрут пройден!</h2>
       <p class="finale-route">${towns.map(({ name }) => `Москва — ${toHtml(name)}`).join(', ')}</p>
       <p>Сувениры ${toHtml(done.join(' и '))} лежат в дневнике — рассказы можно пересмотреть.</p>
