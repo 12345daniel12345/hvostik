@@ -108,16 +108,37 @@ console.log('\nДорога');
 
 test('дорога идёт через настоящие города по порядку', () => {
   assert.deepEqual(H.routeStops('tula', 'sergiev-posad'), ['tula', 'serpukhov', 'moscow', 'sergiev-posad']);
-  assert.deepEqual(H.routeStops('rostov', 'moscow'), ['rostov', 'pereslavl', 'sergiev-posad', 'moscow']);
+  // Поезд на Ярославль идёт через Александров, Переславль-Залесский на железной дороге не стоит.
+  assert.deepEqual(H.routeStops('rostov', 'moscow'), ['rostov', 'alexandrov', 'sergiev-posad', 'moscow']);
   const km = H.routeKm('moscow', 'tula', cities);
-  assert.ok(km > 165 && km < 190, String(km));
+  assert.ok(km > 185 && km < 200, String(km));
+  // Время «Ласточки»: Москва — Тула 2 ч 21 мин, Москва — Ярославль 3 ч 05 мин.
+  assert.equal(H.tripMinutesFor('moscow', 'tula', cities), 141);
+  assert.equal(H.tripMinutesFor('moscow', 'yaroslavl', cities), 185);
+  // Через Москву — пересадка с Курского на Ярославский, 50 минут.
+  assert.equal(H.tripMinutesFor('tula', 'sergiev-posad', cities), 141 + 50 + 55);
+  const trip = H.startTrip(cat(), 'tula', cities, NOW).trip;
+  assert.equal(trip.arriveAt - NOW, 141 * MINUTE);
+  const times = H.stopTimes(trip, cities);
+  assert.deepEqual(times.map((stop) => stop.id), ['moscow', 'serpukhov', 'tula']);
+  assert.equal(times[0].at, trip.startedAt); assert.equal(times.at(-1).at, trip.arriveAt);
+  assert.equal(times[1].at, NOW + 80 * MINUTE);
+  // Одни часы: маркер в момент прибытия — в конце пути, на середине участка — посередине.
+  const riding = cat({ trip });
+  assert.equal(H.trainPosition(riding, cities, trip.arriveAt).share, 1);
+  assert.ok(Math.abs(H.trainPosition(riding, cities, NOW + 40 * MINUTE).share - times[1].share / 2) < 1e-9);
+  // На пересадке в Москве поезд стоит.
+  const via = { from: 'tula', to: 'sergiev-posad', startedAt: NOW, arriveAt: NOW + H.tripMinutesFor('tula', 'sergiev-posad', cities) * MINUTE };
+  const moscow = H.stopTimes(via, cities)[2];
+  const wait = H.trainPosition(cat({ trip: via }), cities, moscow.at + 20 * MINUTE);
+  assert.equal(wait.transfer, 'moscow'); assert.equal(wait.share, moscow.share);
   assert.ok(H.routeKm('moscow', 'yaroslavl', cities) > H.routeKm('moscow', 'rostov', cities));
 });
 
 test('первая поездка — реальное время пути и без условий', () => {
   const p = H.startTrip(cat({ satiety: 0, energy: 10 }), 'tula', cities, NOW);
   assert.equal(p.trip.kind, 'first');
-  assert.equal(p.trip.arriveAt - NOW, H.tripMinutes(p.trip.km) * MINUTE);
+  assert.equal(p.trip.arriveAt - NOW, H.tripMinutesFor('moscow', 'tula', cities) * MINUTE);
   assert.ok(p.trip.arriveAt - NOW >= 30 * MINUTE);
   assert.equal(p.trip.departureSeen, false);
   assert.equal(H.stateOf(p), 'trip'); assert.equal(H.roadNoteDue(p, NOW + 40000), false);
@@ -128,7 +149,7 @@ test('первая поездка — реальное время пути и б
 
 test('дальше поездка длится по расстоянию: от 30 минут до 8 часов', () => {
   const p = H.startTrip(seasoned(), 'tula', cities, NOW);
-  assert.equal((p.trip.arriveAt - NOW) / MINUTE, H.tripMinutes(p.trip.km));
+  assert.equal((p.trip.arriveAt - NOW) / MINUTE, H.tripMinutesFor('moscow', 'tula', cities));
   assert.equal(H.tripMinutes(5), 30); assert.equal(H.tripMinutes(2000), 480);
 });
 

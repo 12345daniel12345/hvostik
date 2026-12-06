@@ -11,18 +11,15 @@ window.HVRouteMap = (() => {
   const height = 286;
   const worldSize = 256 * 2 ** terrain.zoom;
   const labelOffsets = {
-    tula: [10, 4, 'start'],
+    tula: [11, 4, 'start'],
+    alexandrov: [10, 4, 'start'],
     serpukhov: [-10, 4, 'end'],
     moscow: [-12, 4, 'end'],
-    'sergiev-posad': [10, 4, 'start'],
+    'sergiev-posad': [-10, 4, 'end'],
     pereslavl: [-10, -2, 'end'],
     rostov: [10, 4, 'start'],
     yaroslavl: [-10, -6, 'end'],
   };
-  const roadBadges = [
-    { name: 'М-2', lon: 37.48, lat: 55.32, dx: 12, dy: 0, any: ['tula', 'serpukhov'] },
-    { name: 'М-8', lon: 39.08, lat: 56.96, dx: 10, dy: 10, any: ['sergiev-posad', 'pereslavl', 'rostov', 'yaroslavl'] },
-  ];
 
   function project(lon, lat) {
     const x = (lon + 180) / 360 * worldSize - terrain.origin[0];
@@ -35,9 +32,10 @@ window.HVRouteMap = (() => {
     const ys = points.map(({ y }) => y);
     const minX = Math.min(...xs), maxX = Math.max(...xs);
     const minY = Math.min(...ys), maxY = Math.max(...ys);
-    const scale = Math.min((width - 32) / (maxX - minX), (height - 32) / (maxY - minY));
+    // Поля: сверху место для маркера с Пряником, по бокам — для подписей станций.
+    const scale = Math.min((width - 130) / Math.max(1, maxX - minX), (height - 70) / Math.max(1, maxY - minY));
     const x = width / 2 - (minX + maxX) / 2 * scale;
-    const y = height / 2 - (minY + maxY) / 2 * scale;
+    const y = height / 2 + 10 - (minY + maxY) / 2 * scale;
     return { scale, x, y, place: (point) => ({ x: point.x * scale + x, y: point.y * scale + y }) };
   }
 
@@ -48,19 +46,29 @@ window.HVRouteMap = (() => {
     return coordinates.map(([x, y], index) => `${index ? 'L' : 'M'}${xy(view.place({ x, y }))}`).join('');
   }
 
-  function routeBadges(view, primaryIds) {
-    return roadBadges.filter((badge) => badge.any.some((id) => primaryIds.includes(id))).map((badge) => {
-      const point = view.place(project(badge.lon, badge.lat));
-      return `<g class="map-road-badge" transform="translate(${point.x + badge.dx} ${point.y + badge.dy})"><rect x="-10" y="-7" width="20" height="13" rx="3"></rect><text text-anchor="middle" y="2.5">${badge.name}</text></g>`;
+  // Зимняя подложка своей отрисовки (снег, ельник, лёд); автодорог и чужих подписей на ней нет.
+  function geography(view) {
+    return `<g transform="translate(${view.x} ${view.y}) scale(${view.scale})">
+      <image class="map-terrain-image" href="${terrain.image ?? 'img/map/winter-rail.webp'}" x="0" y="0" width="${terrain.size[0]}" height="${terrain.size[1]}" preserveAspectRatio="none"></image>
+    </g>
+    <text class="map-credit" x="${width - 5}" y="${height - 5}" text-anchor="end">${terrain.attribution}</text>`;
+  }
+
+  // Города под снегом — тёплые пятна застройки (радиус в км; на z9 один пиксель ≈ 172 м).
+  const townKm = { moscow: 16, tula: 7, yaroslavl: 8, serpukhov: 4, 'sergiev-posad': 4, alexandrov: 3, rostov: 3 };
+  function townAreas(view, ids) {
+    return ids.filter((id) => towns.has(id)).map((id) => {
+      const point = view.place(project(towns.get(id).lon, towns.get(id).lat));
+      const r = Math.max(5, (townKm[id] ?? 3) * 1000 / 172 * view.scale);
+      return `<circle class="map-town-glow" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${(r * 1.7).toFixed(1)}"></circle>
+        <circle class="map-town-area" cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${r.toFixed(1)}"></circle>`;
     }).join('');
   }
 
-  function geography(view, primaryIds) {
-    return `<g transform="translate(${view.x} ${view.y}) scale(${view.scale})">
-      <image class="map-terrain-image" href="img/map/central-relief.webp" x="0" y="0" width="${terrain.size[0]}" height="${terrain.size[1]}" preserveAspectRatio="none"></image>
-    </g>
-    ${routeBadges(view, primaryIds)}
-    <text class="map-credit" x="${width - 5}" y="${height - 5}" text-anchor="end">${terrain.attribution}</text>`;
+  // Железная дорога как на картах: тёмная окантовка, белое полотно с чёрными шпалами-штрихами; пройденное — янтарём.
+  function railLine(d, progress = true) {
+    return `<path class="rail-casing" d="${d}"></path><path class="rail-base" d="${d}"></path><path class="rail-ties" d="${d}"></path>
+      ${progress ? `<path class="route-progress" data-at-start d="${d}"></path>` : ''}`;
   }
 
   function mapStop(town, point, arrival, endpoint) {
@@ -72,13 +80,14 @@ window.HVRouteMap = (() => {
     const leaderY = Math.abs(dy) < 12 ? 0 : (dy < 0 ? dy + 5 : dy - 14);
     return `<g class="map-stop${endpoint ? ' map-stop-endpoint' : ''}${town.capital ? ' map-stop-capital' : ''}" data-route-stop="${arrival}" transform="translate(${xy(point)})">
       <path class="map-stop-leader" d="M0 0 ${leaderX} ${leaderY}"></path>
-      <circle r="${endpoint ? 5.2 : 3.4}"></circle>
-      ${town.capital ? '<g class="map-home-mark" transform="translate(0 -14)"><circle r="7.5"></circle><path class="map-house" d="M-4.5 0 0-4 4.5 0 M-3.2-.8V4H3.2V-.8 M0 4V1.8"></path></g>' : ''}
-      <text class="map-town-name" x="${dx}" y="${dy}" text-anchor="${anchor}">${name}</text>
+      ${endpoint ? '<circle class="map-stop-goal" r="11"></circle>' : ''}
+      <circle r="${town.capital ? 7.5 : endpoint ? 6 : 4.4}"></circle>
+      ${town.capital ? '<path class="map-house" d="M-4.2 .4 0-3.4 4.2 .4 M-3 -.4V3.6H3V-.4"></path>' : '<path class="map-stop-check" d="M-2.2 0 -.6 1.7 2.4-1.8"></path>'}
+      <text class="map-town-name" x="${dx}" y="${dy}" text-anchor="${anchor}" data-x="${dx}" data-anchor="${anchor}">${name}</text>
     </g>`;
   }
 
-  function roadRoute(fromId, toId) {
+  function railRoute(fromId, toId) {
     const from = corridor.indexOf(fromId), to = corridor.indexOf(toId);
     if (from === -1 || to === -1 || from === to) return null;
     const lower = Math.min(from, to), upper = Math.max(from, to);
@@ -92,54 +101,74 @@ window.HVRouteMap = (() => {
       stops.reverse();
       arrivals = arrivals.map((value) => 1 - value).reverse();
     }
-    const roads = upper <= junction ? 'по трассе М-2' : lower >= junction ? 'по трассе М-8' : 'по трассам М-2 и М-8';
     const distanceKm = terrain.legKm.slice(lower, upper).reduce((sum, value) => sum + value, 0);
-    return { stops, roads, coordinates, arrivals, distanceKm };
+    return { stops, coordinates, arrivals, distanceKm };
   }
 
-  function render(fromId, toId, cities) {
-    const road = roadRoute(fromId, toId);
+  const clockText = (time) => new Date(time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+  function leftText(ms) {
+    const minutes = Math.max(0, Math.ceil(ms / 60000));
+    const h = Math.floor(minutes / 60), m = minutes % 60;
+    return minutes ? `Осталось ${h ? `${h} ч` : ''}${h && m ? ' ' : ''}${m ? `${m} мин` : ''}` : 'Подъезжаем';
+  }
+
+  // Вагон «Ласточки» тёмно-зелёный, с тёплыми окнами, над ним — кружок с Пряником из кадра фильма.
+  const trainMarker = (point) => `<g class="route-marker train-marker" transform="translate(${xy(point)})">
+      <g class="train-sway">
+        <g class="train-car" transform="translate(0 11)"><rect x="-9" y="-3.6" width="18" height="8" rx="3"></rect>
+          <rect class="train-window" x="-6.4" y="-2" width="3.2" height="2.8"></rect><rect class="train-window" x="-1.6" y="-2" width="3.2" height="2.8"></rect><rect class="train-window" x="3.2" y="-2" width="3.2" height="2.8"></rect>
+          <circle class="train-wheel" cx="-5.4" cy="4.8" r="1.3"></circle><circle class="train-wheel" cx="5.4" cy="4.8" r="1.3"></circle></g>
+        <circle class="pet-ring" r="9.6"></circle>
+        <image href="img/map/pryanik-face.webp" x="-8.6" y="-8.6" width="17.2" height="17.2" clip-path="url(#pet-face-clip)"></image>
+      </g>
+    </g>`;
+
+  // trip — поездка, times — станции с временем (Hvostik.stopTimes): одни часы с прибытием кота.
+  function render(fromId, toId, cities, trip, times = []) {
+    const road = railRoute(fromId, toId);
+    const escape = (name) => String(name).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
     if (!road) {
       const names = [fromId, toId].map((id) => cities.find((place) => place.id === id)?.name ?? stopName(id));
-      const escape = (name) => name.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
       return `<h2 id="sheet-title" tabindex="-1">Карта поездки</h2>
         <div class="route-meta"><span>${names.map(escape).join(' → ')}</span>
           <span class="route-percent" data-route-percent role="progressbar" aria-label="Пройдено" aria-valuenow="0">0%</span></div>
         <progress class="legacy-progress" max="1" value="0" aria-label="Ход поездки"></progress>`;
     }
-    const { stops, roads, coordinates, arrivals, distanceKm } = road;
+    const { stops, coordinates, distanceKm } = road;
+    const shares = stops.map((town, i) => times[i]?.share ?? road.arrivals[i]);
     const view = frame(asPoints(coordinates));
     const points = stops.map(({ lon, lat }) => view.place(project(lon, lat)));
     const d = path(coordinates, view);
     const heading = `${stops[0].name} → ${stops.at(-1).name}`;
+    const transfer = times.find((stop, i) => i && i < times.length - 1 && stop.leaveAt > stop.at);
     return `<header class="route-header">
       <h2 id="sheet-title" tabindex="-1">${heading}</h2>
+      <p class="route-left" data-route-left>${trip ? leftText(trip.arriveAt - Date.now()) : ''}</p>
       <div class="route-meta">
-        <p>≈ ${Math.round(distanceKm)} км ${roads} <span>(по автомобильной дороге)</span></p>
-        <span class="route-percent" data-route-percent role="progressbar" aria-label="Пройдено" aria-valuenow="0">0%</span>
+        <p>${trip ? `Отправление ${clockText(trip.startedAt)} · прибытие ≈ ${clockText(trip.arriveAt)}` : ''}
+          <span>≈ ${Math.round(distanceKm)} км по железной дороге${transfer ? ' · пересадка в Москве' : ''}</span></p>
       </div>
     </header>
     <div class="route-map-frame">
-      <svg class="route-map route-map-detailed" viewBox="0 0 ${width} ${height}" role="img" aria-label="${heading}, ${roads}">
-        ${geography(view, stops.map(({ id }) => id))}
-        <path class="route-casing" d="${d}"></path>
-        <path class="route-base" d="${d}"></path>
-        <path class="route-progress" data-at-start d="${d}"></path>
-        ${stops.map((town, i) => mapStop(town, points[i], arrivals[i], i === 0 || i === stops.length - 1)).join('')}
-        <g class="route-marker map-pet" transform="translate(${xy(points[0])})">
-          <circle class="map-pet-halo" r="14"></circle>
-          <circle class="map-pet-disc" r="9.5"></circle>
-          <path class="map-paw" d="M0-1c1.9 0 2.2 1.5 3.3 2.5C5.5 3.6 3.5 5.7 1.6 5L0 4.5l-1.6.5C-3.5 5.7-5.5 3.6-3.3 1.5-2.2.5-1.9-1 0-1Z"></path>
-          <ellipse class="map-paw" cx="-4.5" cy="-1.8" rx="1.2" ry="1.6" transform="rotate(-24 -4.5 -1.8)"></ellipse>
-          <ellipse class="map-paw" cx="-1.65" cy="-4.2" rx="1.2" ry="1.6"></ellipse>
-          <ellipse class="map-paw" cx="1.65" cy="-4.2" rx="1.2" ry="1.6"></ellipse>
-          <ellipse class="map-paw" cx="4.5" cy="-1.8" rx="1.2" ry="1.6" transform="rotate(24 4.5 -1.8)"></ellipse>
-        </g>
+      <svg class="route-map route-map-detailed" viewBox="0 0 ${width} ${height}" role="img" aria-label="${heading}, по железной дороге">
+        <defs><clipPath id="pet-face-clip"><circle r="8.6"></circle></clipPath></defs>
+        ${geography(view)}
+        ${townAreas(view, stops.map(({ id }) => id))}
+        ${railLine(d)}
+        ${stops.map((town, i) => mapStop(town, points[i], shares[i], i === 0 || i === stops.length - 1)).join('')}
+        ${trainMarker(points[0])}
       </svg>
     </div>
     <div class="route-details">
-      <ol class="route-stops" role="list" aria-label="Остановки по маршруту">
-        ${stops.map((town, i) => `<li data-route-stop="${arrivals[i]}"><span class="stop-status" aria-hidden="true"></span>${town.name}<span class="sr-only stop-visited">, пройдено</span></li>`).join('')}
+      <ol class="route-timetable" role="list" aria-label="Станции и время">
+        ${stops.map((town, i) => {
+          const stop = times[i];
+          const wait = stop && i && i < stops.length - 1 && stop.leaveAt > stop.at
+            ? `<small>пересадка на Ярославский вокзал, до ${clockText(stop.leaveAt)}</small>` : '';
+          return `<li data-route-stop="${shares[i]}"><span class="stop-status" aria-hidden="true"></span>
+            <span class="stop-name">${escape(town.name)}${wait}</span>${stop ? `<time>≈ ${clockText(stop.at)}</time>` : ''}<span class="sr-only stop-visited">, пройдено</span></li>`;
+        }).join('')}
       </ol>
     </div>`;
   }
@@ -155,12 +184,13 @@ window.HVRouteMap = (() => {
     const ids = places.map(({ id }) => id);
     return `<div class="destination-map" aria-label="Карта городов первого маршрута">
       <svg class="route-map" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-        ${geography(view, ids)}
-        <path class="route-casing" d="${d}"></path><path class="route-base" d="${d}"></path>
+        ${geography(view)}
+        ${townAreas(view, corridor)}
+        ${railLine(d, false)}
         ${places.map(({ id }) => {
           const point = view.place(project(towns.get(id).lon, towns.get(id).lat));
           const [dx, dy, anchor] = labelOffsets[id];
-          const label = id === 'pereslavl' ? 'Переславль' : stopName(id);
+          const label = stopName(id);
           return `<text class="destination-name" x="${point.x + dx * 1.5}" y="${point.y + dy}" text-anchor="${anchor}">${label}</text>`;
         }).join('')}
       </svg>
@@ -186,25 +216,41 @@ window.HVRouteMap = (() => {
     </svg>`;
   }
 
-  function update(container, progress) {
-    const percent = container.querySelector('[data-route-percent]');
-    if (!percent) return;
-    const rounded = Math.floor(progress * 100);
-    percent.textContent = `${rounded}%`;
-    percent.setAttribute('aria-valuenow', rounded);
+  // share — доля пути (где поезд по часам), left — сколько осталось до прибытия, transfer — стоит на пересадке.
+  function update(container, share, { left = null, transfer = null, transferUntil = null } = {}) {
     const legacy = container.querySelector('.legacy-progress');
     if (legacy) {
-      legacy.value = progress;
+      legacy.value = share;
+      const percent = container.querySelector('[data-route-percent]');
+      if (percent) percent.textContent = `${Math.floor(share * 100)}%`;
       return;
+    }
+    if (!container.querySelector('.route-progress')) return;
+    const leftLine = container.querySelector('[data-route-left]');
+    if (leftLine && left !== null) {
+      leftLine.innerHTML = transfer
+        ? `Пересадка в Москве${transferUntil ? ` · поезд в ${clockText(transferUntil)}` : ''}<small>${leftText(left)}</small>`
+        : leftText(left);
     }
     const route = container.querySelector('.route-progress');
     const length = route.getTotalLength();
     route.style.strokeDasharray = `${length} ${length}`;
-    route.style.strokeDashoffset = length * (1 - progress);
-    const point = route.getPointAtLength(length * progress);
-    container.querySelector('.route-marker').setAttribute('transform', `translate(${xy(point)})`);
+    route.style.strokeDashoffset = length * (1 - share);
+    const point = route.getPointAtLength(length * share);
+    const marker = container.querySelector('.route-marker');
+    marker.setAttribute('transform', `translate(${xy(point)})`);
+    marker.toggleAttribute('data-transfer', Boolean(transfer));
+    for (const stop of container.querySelectorAll('.map-stop')) {
+      const [sx, sy] = stop.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+      const text = stop.querySelector('.map-town-name');
+      const near = Math.hypot(sx - point.x, sy - point.y) < 16;
+      const x = Number(text.dataset.x);
+      text.setAttribute('x', near ? -x : x);
+      text.setAttribute('text-anchor', near ? (text.dataset.anchor === 'end' ? 'start' : 'end') : text.dataset.anchor);
+      for (const tspan of text.querySelectorAll('tspan')) tspan.setAttribute('x', near ? -x : x);
+    }
     for (const stop of container.querySelectorAll('[data-route-stop]')) {
-      stop.toggleAttribute('data-passed', progress >= Number(stop.dataset.routeStop));
+      stop.toggleAttribute('data-passed', share >= Number(stop.dataset.routeStop) - 1e-9);
     }
   }
 

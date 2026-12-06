@@ -20,16 +20,23 @@
   const FLOOR = { satiety: 0, energy: 10, mood: 20 };
   const LIMIT = { hungry: 35, sleepy: 30, bored: 35, full: 95, fresh: 85, travelSatiety: 25, travelEnergy: 20, strokesPerHour: 5 };
 
-  // Настоящая дорога по порядку: М-2 от Тулы до Москвы и М-8 до Ярославля. Координаты — центры городов (OpenStreetMap).
+  // Кот едет поездом (владелец 07.12): настоящая железная дорога по порядку. Курское направление Тула — Серпухов — Москва,
+  // пересадка с Курского на Ярославский вокзал, Ярославское направление — Сергиев Посад — Александров — Ростов — Ярославль.
+  // Переславль-Залесский на железной дороге не стоит. km — участок от предыдущей станции по путям (OpenStreetMap через BRouter, data/build_rail.py, 07.12.2026),
+  // min — время «Ласточки» на участке (Яндекс Расписания, 07.12.2026: Москва — Серпухов 1 ч 20 мин, Серпухов — Тула ≈ 1 ч;
+  // Москва — Ярославль ≈ 3 ч 05 мин, по участкам — пропорционально пути). Одни часы: прибытие и карта считаются отсюда.
   const ROAD = [
-    { id: 'tula', lat: 54.1930321, lon: 37.61754 },
-    { id: 'serpukhov', lat: 54.9155247, lon: 37.4195533 },
-    { id: 'moscow', lat: 55.7535908, lon: 37.6215013 },
-    { id: 'sergiev-posad', lat: 56.3153284, lon: 38.1359898 },
-    { id: 'pereslavl', lat: 56.7367178, lon: 38.8462714 },
-    { id: 'rostov', lat: 57.1860076, lon: 39.4249825 },
-    { id: 'yaroslavl', lat: 57.6263877, lon: 39.8933705 },
+    { id: 'tula', lat: 54.1930321, lon: 37.61754, km: 0, min: 0 },
+    { id: 'serpukhov', lat: 54.9155247, lon: 37.4195533, km: 92, min: 61 },
+    { id: 'moscow', lat: 55.7535908, lon: 37.6215013, km: 103, min: 80 },
+    { id: 'sergiev-posad', lat: 56.3153284, lon: 38.1359898, km: 70, min: 55 },
+    { id: 'alexandrov', lat: 56.3960, lon: 38.7180, km: 41, min: 25 },
+    { id: 'rostov', lat: 57.1860076, lon: 39.4249825, km: 114, min: 70 },
+    { id: 'yaroslavl', lat: 57.6263877, lon: 39.8933705, km: 61, min: 35 },
   ];
+  // Пересадка в Москве: с Курского вокзала на Ярославский — только если Москва посередине пути.
+  const TRANSFER_MIN = { moscow: 50 };
+  const TRAIN_KMH = 80;  // для мест вне железной дороги
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const copy = (pet, patch) => Object.assign({}, pet, patch);
@@ -162,14 +169,72 @@
     return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h)));
   }
 
-  // Сумма прямых отрезков между опорными городами дороги (не точный километраж полотна).
+  // По железной дороге — сумма участков по путям; вне её — прямые отрезки между городами.
   function routeKm(fromId, toId, cities) {
+    const from = ROAD.findIndex((point) => point.id === fromId);
+    const to = ROAD.findIndex((point) => point.id === toId);
+    if (from !== -1 && to !== -1) {
+      return ROAD.slice(Math.min(from, to) + 1, Math.max(from, to) + 1).reduce((sum, point) => sum + point.km, 0);
+    }
     const points = routeStops(fromId, toId).map((id) => coordinates(id, cities));
     if (points.some((point) => !point)) return 0;
     return Math.round(points.slice(1).reduce((sum, point, i) => sum + distanceKm(points[i], point), 0));
   }
 
-  const tripMinutes = (km) => clamp(Math.round(km), MIN_TRIP_MINUTES, MAX_TRIP_MINUTES);
+  const tripMinutes = (km) => clamp(Math.round(km / TRAIN_KMH * 60), MIN_TRIP_MINUTES, MAX_TRIP_MINUTES);
+
+  // Расписание в минутах от отправления: для каждой станции — прибытие, отправление и доля пути (для маркера на карте).
+  function schedule(fromId, toId, cities) {
+    const stops = routeStops(fromId, toId);
+    const onRail = stops.every((id) => ROAD.some((point) => point.id === id));
+    if (!onRail) {
+      const minutes = tripMinutes(routeKm(fromId, toId, cities));
+      return stops.map((id, index) => ({ id, arrive: index ? minutes : 0, leave: index ? minutes : 0, share: index ? 1 : 0 }));
+    }
+    const total = routeKm(fromId, toId, cities);
+    let clock = 0, km = 0;
+    return stops.map((id, index) => {
+      if (index) {
+        const at = (stopId) => ROAD.findIndex((point) => point.id === stopId);
+        const leg = ROAD[Math.max(at(id), at(stops[index - 1]))];  // участок хранится у дальней от Тулы станции
+        clock += leg.min;
+        km += leg.km;
+      }
+      const arrive = clock;
+      if (index && index < stops.length - 1) clock += TRANSFER_MIN[id] ?? 0;
+      return { id, arrive, leave: clock, share: total ? km / total : index / (stops.length - 1) };
+    });
+  }
+
+  // Минуты в пути: по таблице участков и пересадок; вне железной дороги — по расстоянию.
+  function tripMinutesFor(fromId, toId, cities) {
+    return clamp(schedule(fromId, toId, cities).at(-1).arrive, MIN_TRIP_MINUTES, MAX_TRIP_MINUTES);
+  }
+
+  // Станции поездки в настоящем времени: одна шкала с прибытием (ускорение проверки сжимает всё одинаково).
+  function stopTimes(trip, cities) {
+    const plan = schedule(trip.from, trip.to, cities);
+    const total = Math.max(1, plan.at(-1).arrive);
+    const span = trip.arriveAt - trip.startedAt;
+    const at = (minutes) => Math.round(trip.startedAt + minutes / total * span);
+    return plan.map((stop) => ({ ...stop, at: at(stop.arrive), leaveAt: at(stop.leave) }));
+  }
+
+  // Где поезд сейчас: доля пути (0…1) и стоит ли он на пересадке.
+  function trainPosition(pet, cities, now) {
+    if (!pet.trip) return { share: 0, transfer: null };
+    const stops = stopTimes(pet.trip, cities);
+    for (let i = 0; i < stops.length; i++) {
+      const stop = stops[i];
+      if (now < stop.at) {
+        const prev = stops[i - 1];
+        const part = clamp((now - prev.leaveAt) / Math.max(1, stop.at - prev.leaveAt), 0, 1);
+        return { share: prev.share + (stop.share - prev.share) * part, transfer: null };
+      }
+      if (now < stop.leaveAt) return { share: stop.share, transfer: stop.id };
+    }
+    return { share: 1, transfer: null };
+  }
 
   // reason: trip | closed | here | nap | hungry | tired
   function canTravel(pet, toId, cities, now = Date.now()) {
@@ -192,7 +257,7 @@
     if (!check.ok) throw new Error('Нельзя выехать: ' + check.reason);
     const km = routeKm(pet.location, toId, cities);
     const first = !pet.firstTripDone;
-    const duration = tripMinutes(km) * MINUTE;
+    const duration = tripMinutesFor(pet.location, toId, cities) * MINUTE;
     return copy(pet, {
       introSeen: true, arrival: null, scene: null, napUntil: null,
       mood: clamp(pet.mood + 5, FLOOR.mood, 100),
@@ -352,7 +417,7 @@
   const api = {
     SPECIES, HOME_CITY_ID, NAP_MINUTES, LIMIT, ROAD,
     newPet, normalizePet, seeIntro, tick, isAsleep, needs, feeling, stateOf,
-    findCity, isOpen, routeStops, routeKm, tripMinutes, canTravel, startTrip, progress, roadNoteDue, markRoadNote,
+    findCity, isOpen, routeStops, routeKm, tripMinutes, tripMinutesFor, schedule, stopTimes, trainPosition, canTravel, startTrip, progress, roadNoteDue, markRoadNote,
     arrive, answerCall, treatsFor, feed, stroke, rest, wake, activitiesFor, findActivity, explore, doActivity, closeScene,
     sceneLines, passport, encodeGuest, decodeGuest,
   };

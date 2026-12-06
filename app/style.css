@@ -742,3 +742,43 @@ input:not([type="checkbox"]) {
 }
 
 .app-version { margin: 14px 0 0; text-align: center; font-size: 12px; opacity: .55; letter-spacing: .02em; }
+
+/* Экран платных городов */
+.pack-label { display: block; margin-top: 14px; font-size: .8rem; color: #e4c6a8; }
+#pack-code { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 223, 162, .35);
+  background: rgba(0, 0, 0, .25); color: #fff3e0; font: 600 1rem/1.2 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+#pack-result { min-height: 1.3em; margin-top: 8px; color: #ffcf8f; }
+
+/* Карта поездки 07.12: зимняя подложка, железная дорога, вагон с Пряником, расписание */
+.destination-name, .map-town-name { fill: #2a2621; stroke: #fbf8f1; stroke-width: 3.6px; font-weight: 700; font-size: 13px; }
+.map-credit { fill: #4f5a66; opacity: .9; }
+.rail-casing, .rail-base, .rail-ties, .route-progress { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
+.rail-casing { stroke: #23282d; stroke-width: 4.6; }
+.rail-base { stroke: #fbfaf6; stroke-width: 2.8; }
+.rail-ties { stroke: #23282d; stroke-width: 2.8; stroke-dasharray: 4.5 4.5; }
+.route-progress { stroke: #e8a24c; stroke-width: 3.4; stroke-linecap: round; }
+.map-stop circle { fill: #fbfaf6; stroke: #23282d; stroke-width: 1.5px; }
+.map-stop[data-passed] circle { fill: #e8a24c; stroke: #7a4a16; }
+.map-stop-check { fill: none; stroke: #fff; stroke-width: 1.4px; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.map-stop[data-passed] .map-stop-check { opacity: 1; }
+.map-stop-leader { stroke: #23282d; opacity: .6; }
+.train-car > rect:first-child { fill: #2f4b3d; stroke: #1b2b23; stroke-width: .8px; }
+.train-window { fill: #ffd27a; }
+.train-wheel { fill: #1b2420; }
+.pet-ring { fill: #fff8ee; stroke: #e8a24c; stroke-width: 1.4px; }
+.train-sway { animation: train-sway 1.6s ease-in-out infinite; }
+@keyframes train-sway { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+@media (prefers-reduced-motion: reduce) { .train-sway { animation: none; } }
+.route-marker[data-transfer] .train-car { display: none; }
+.route-left { margin: 2px 0 6px; font: 600 1.25rem/1.2 Georgia, "Times New Roman", serif; color: #ffe2b8; }
+.route-timetable { list-style: none; padding: 0; margin: 10px 0 4px; display: grid; gap: 4px; }
+.route-timetable li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: .86rem; color: #ecd6bd; }
+.route-timetable time { font-variant-numeric: tabular-nums; color: #ffd08b; font-size: .84rem; }
+.route-timetable small { display: block; font-size: .72rem; color: var(--muted); }
+.route-timetable [data-passed] .stop-name { color: #b9a58d; }
+.map-town-glow { fill: #ffcf8a; opacity: .28; filter: blur(5px); }
+.map-town-area { fill: #e9b77c; opacity: .72; filter: blur(1.6px); }
+.map-house { fill: none; stroke: #23282d; stroke-width: 1.3px; stroke-linejoin: round; }
+.map-stop .map-stop-goal, .map-stop[data-passed] .map-stop-goal { fill: #ffcf8a; opacity: .45; stroke: none !important; filter: blur(2.5px); }
+.route-left small { display: block; font: 500 .82rem system-ui; color: #e9cfae; margin-top: 2px; }
+.route-map-frame .route-map, .destination-map .route-map { background: #eceff4; }

@@ -9,6 +9,12 @@
   const quiz = window.HVQuiz;
   const metrics = window.HVMetrics;
   const ambience = window.HVAmbience;
+  // Платные города: открываются кодом после оплаты, отметка хранится на устройстве.
+  const PACK = { ids: ['sergiev-posad', 'yaroslavl'], price: '199 ₽', title: 'Сергиев Посад и Ярославль', payUrl: '' };
+  const packKey = 'hvostik.v1.pack';
+  let packOpen = false;
+  try { packOpen = localStorage.getItem(packKey) === '1'; } catch { /* приватный режим */ }
+  if (packOpen) window.HV_CITIES.forEach((place) => { if (PACK.ids.includes(place.id)) place.доступно = true; });
   const home = { id: H.HOME_CITY_ID, name: 'Москва', tagline: 'Возвращение домой', coordinates: window.HVMap.home };
   const cities = [home, ...window.HV_CITIES];
   const openCities = cities.filter(({ id }) => H.isOpen(cities, id));
@@ -85,7 +91,7 @@
   const treatIcon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="#ffdfa2" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${foodArt[id]}</svg>`;
   const city = (id) => cities.find((place) => place.id === id);
   const cityName = (id) => city(id)?.name ?? routes.stopName(id);
-  const paidCity = (id) => !['tula', 'sergiev-posad', 'yaroslavl'].includes(id);
+  const paidCity = (id) => PACK.ids.includes(id);
   const cases = (id) => story.cases[id] ?? city(id)?.cases ?? { to: cityName(id), in: cityName(id) };
   const clock = (time) => new Date(time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const date = (time) => new Date(time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -312,7 +318,7 @@
         ${editing ? `<div class="species-select"><div><strong>${species[selected].label} · настройки</strong><small>Дом, забота и три города</small></div></div>` : `
           <div class="pet-options" aria-label="Выбор питомца">
             <div class="pet-option is-open"><strong>Кот Пряник</strong><small>Доступен</small></div>
-            <div class="pet-option is-locked" aria-label="Пёс Бублик, платно, закрыто"><strong>Пёс Бублик</strong><small>Платно · закрыто</small></div>
+            <div class="pet-option is-locked" aria-label="Пёс Бублик, скоро"><strong>Пёс Бублик</strong><small>Скоро</small></div>
           </div>`}
         <form id="pet-form">
           <label for="pet-name">Имя попутчика</label>
@@ -368,9 +374,9 @@
 
   function tripView() {
     const trip = pet.trip;
-    const stops = H.routeStops(trip.from, trip.to);
-    const total = H.routeKm(trip.from, trip.to, cities);
-    const positions = stops.map((id, index) => total ? H.routeKm(trip.from, id, cities) / total : index / (stops.length - 1));
+    const times = H.stopTimes(trip, cities);
+    const stops = times.map(({ id }) => id);
+    const positions = times.map(({ share }) => share);
     const description = stops.map(cityName).join(' → ');
     // Фильм закончился — кот остаётся живым в вагоне, фильм можно повторить по кнопке.
     const replay = filmDone ? action('Показать фильм ещё раз', 'replay-trip', { kind: 'text-button replay-trip' }) : '';
@@ -525,7 +531,9 @@
 
   function paintTravel(now) {
     if (!pet?.trip) return;
-    const progress = H.progress(pet, now);
+    // Одни часы: где поезд — по таблице участков и пересадок, тем же расписанием, что и прибытие.
+    const position = H.trainPosition(pet, cities, now);
+    const progress = position.share;
     const thread = $('.route-thread');
     if (thread) {
       thread.style.setProperty('--progress', `${progress * 100}%`);
@@ -533,7 +541,10 @@
         stop.toggleAttribute('data-passed', progress >= Number(stop.dataset.stop));
       }
     }
-    if (sheet === 'route') routes.update(content, progress);
+    if (sheet === 'route') {
+      const transferUntil = position.transfer ? H.stopTimes(pet.trip, cities).find(({ id }) => id === position.transfer)?.leaveAt : null;
+      routes.update(content, progress, { left: pet.trip.arriveAt - now, transfer: position.transfer, transferUntil });
+    }
   }
 
   function captureRoadNote(now) {
@@ -603,9 +614,8 @@
     if (!editing && !replay) vibrate([95, 90, 95]);
   }
 
-  function mapDuration(km) {
-    if (!pet.firstTripDone) return 'минута';
-    const minutes = H.tripMinutes(km);
+  function mapDuration(toId) {
+    const minutes = H.tripMinutesFor(pet.location, toId, cities);
     const hours = Math.floor(minutes / 60);
     const remaining = minutes % 60;
     return `около ${hours ? `${hours} ч` : ''}${hours && remaining ? ' ' : ''}${remaining ? `${remaining} мин` : ''}`;
@@ -617,7 +627,7 @@
     const open = H.isOpen(cities, place.id);
     return `<button type="button" class="city-chip" data-action="city" data-id="${place.id}"
       aria-pressed="${selectedCity === place.id}" ${open ? '' : 'data-closed'}>
-      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : paidCity(place.id) ? '<small>Платно</small>' : '<small>Скоро</small>'}
+      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : paidCity(place.id) ? `<small>${PACK.price}</small>` : '<small>Скоро</small>'}
     </button>`;
   }
 
@@ -638,7 +648,9 @@
       if (check.reason === 'tired') extra += action('Уложить спать', 'rest', { glyph: 'moon' });
       if (check.reason === 'nap') extra += action('Разбудить', 'wake', { glyph: 'moon' });
     } else if (check.reason === 'here') extra = '<p class="map-response">Я здесь</p>';
-    else if (check.reason === 'closed') extra = `<p class="map-response">${paidCity(place.id) ? 'Платно · пока закрыто' : 'Скоро'}</p>`;
+    else if (check.reason === 'closed') extra = paidCity(place.id)
+      ? `<p class="map-response">${toHtml(PACK.title)} — ${PACK.price} навсегда, без подписки.</p>${action(`Открыть за ${PACK.price}`, 'pack', { glyph: 'next' })}`
+      : '<p class="map-response">Под замком · скоро поедем</p>';
     return `<h2 id="sheet-title" tabindex="-1">Куда поедем?</h2>
       <div class="map-layout">
         ${routes.destinations(openCities, pet, place.id)}
@@ -646,10 +658,10 @@
       </div>
       <article class="city-card">
         <div><h3>${toHtml(place.name)}</h3><p>${toHtml(place.tagline)}</p></div>
-        ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км <span></span> ${mapDuration(km)}</p>` : ''}
+        ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км поездом <span></span> ${mapDuration(place.id)}</p>` : ''}
         ${extra}
       </article>
-      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>Ещё города — скоро и платно</summary>
+      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>Ещё города</summary>
         ${routes.overview(future, selectedCity)}
         <div class="city-list">${future.map(cityChip).join('')}</div>
       </details>`;
@@ -694,7 +706,7 @@
       </section>`;
   }
 
-  const APP_VERSION = '1.0';
+  const APP_VERSION = '1.1';
 
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>
@@ -703,7 +715,8 @@
         <label class="setting">${icon('heart')}<span>Детский режим</span><input type="checkbox" id="child-mode" ${child ? 'checked' : ''}></label>
         <label class="setting">${icon('book')}<span>Субтитры</span><input type="checkbox" id="subs-mode" ${subs ? 'checked' : ''}></label>
         <label class="setting">${icon('phone')}<span>Голос питомца</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
-        ${action('Счёт для теста', 'metrics', { kind: 'setting', glyph: 'check' })}
+        ${packOpen ? '' : action(`Города за ${PACK.price}`, 'pack', { kind: 'setting', glyph: 'stamp' })}
+        ${checkMode ? action('Счёт для теста', 'metrics', { kind: 'setting', glyph: 'check' }) : ''}
         ${action('В гости', 'share', { kind: 'setting', glyph: 'mail' })}
         ${action('Сбросить путешествие', 'reset', { kind: 'setting danger' })}
       </div>
@@ -740,6 +753,28 @@
       <section class="passport">${rows.map(([label, key]) => `<div class="passport-route"><span>${label}</span><small>${counts[key]}</small></div>`).join('')}</section>`;
   }
 
+  function packSheet() {
+    if (packOpen) return `<h2 id="sheet-title" tabindex="-1">Города открыты</h2><p>${toHtml(PACK.title)} уже ждут на карте.</p>`;
+    return `<h2 id="sheet-title" tabindex="-1">${toHtml(PACK.title)}</h2>
+      <p>${toHtml(pet?.name ?? 'Питомец')} поедет к Троице-Сергиевой лавре и матрёшкам, на Стрелку Волги и к медведю с герба Ярославля.
+        Рассказы, сувениры и две викторины.</p>
+      <p class="map-response">${PACK.price} один раз — навсегда, без подписки.</p>
+      ${PACK.payUrl ? `<a class="primary" href="${toHtml(PACK.payUrl)}" target="_blank" rel="noopener">${icon('next')}<span>Оплатить ${PACK.price}</span></a>
+        <p class="map-response">После оплаты придёт код — введите его ниже.</p>` : '<p class="map-response">Оплата откроется совсем скоро.</p>'}
+      <label class="pack-label" for="pack-code">Код после оплаты</label>
+      <input id="pack-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KOT-XXXX-XXXX" maxlength="20">
+      ${action('Открыть по коду', 'pack-code', { glyph: 'check' })}
+      <p id="pack-result" role="status"></p>`;
+  }
+
+  async function packCodeOk(raw) {
+    const code = String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 8 || !crypto?.subtle) return false;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`hvostik:${code}`));
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    return (window.HV_PACK_HASHES ?? []).includes(hex);
+  }
+
   // Маршрут запуска пройден: города посещены, занятия и викторины сделаны, питомец дома.
   function routeComplete() {
     if (!pet || pet.trip || pet.location !== home.id) return false;
@@ -758,7 +793,7 @@
       <p class="finale-route">${towns.map(({ name }) => `Москва — ${toHtml(name)}`).join(', ')}</p>
       <p>Сувениры ${toHtml(done.join(' и '))} лежат в дневнике — рассказы можно пересмотреть.</p>
       ${soon.length ? `<p>Скоро поедем: ${toHtml(soon.join(', '))}.</p>` : ''}
-      ${paid.length > 3 ? `<p>Ещё ${paid.length} городов — платно.</p>` : paid.length ? `<p>Ещё города — платно: ${toHtml(paid.join(', '))}.</p>` : ''}
+      ${paid.length ? `<p>Дальше — ${toHtml(PACK.title)} за ${PACK.price}.</p>${action(`Открыть за ${PACK.price}`, 'pack', { glyph: 'next' })}` : ''}
       <p>А пока ${toHtml(pet.name)} дома: корми, гладь и заглядывай вечером.</p>
       ${action('Открыть дневник', 'diary', { glyph: 'book' })}
       ${action('Остаться с питомцем', 'close-sheet', { kind: 'text-button' })}`;
@@ -782,8 +817,8 @@
     dialog.dataset.view = sheet;
     content.innerHTML = ({
       map: mapSheet, feed: feedSheet, diary: diarySheet, menu: menuSheet, finale: finaleSheet,
-      quiz: quizSheet, metrics: metricsSheet,
-      route: () => routes.render(pet.trip.from, pet.trip.to, cities),
+      quiz: quizSheet, metrics: metricsSheet, pack: packSheet,
+      route: () => routes.render(pet.trip.from, pet.trip.to, cities, pet.trip, H.stopTimes(pet.trip, cities)),
       share: () => `<h2 id="sheet-title" tabindex="-1">В гости</h2><p class="share-caption">${toHtml(pet.name)} · ${toHtml(cityName(pet.location))}</p>
         <label class="sr-only" for="guest-link">Гостевая ссылка</label><input id="guest-link" readonly value="${toHtml(guestLink())}">
         ${action('Скопировать ссылку', 'copy', { glyph: 'mail' })}<p id="copy-result" role="status"></p>`,
@@ -1025,6 +1060,21 @@
       drawSheet();
     },
     metrics: (_, target) => openSheet('metrics', target),
+    pack: (_, target) => {
+      globalThis.HVMetrika?.goal('pack_open');
+      openSheet('pack', target);
+    },
+    'pack-code': async () => {
+      const result = $('#pack-result');
+      if (!await packCodeOk($('#pack-code')?.value)) {
+        result.textContent = 'Код не подошёл. Проверьте буквы и цифры.';
+        return;
+      }
+      try { localStorage.setItem(packKey, '1'); } catch { result.textContent = 'Не получилось сохранить: выключите приватный режим.'; return; }
+      globalThis.HVMetrika?.goal('pack_unlock');
+      result.textContent = 'Готово! Открываю города…';
+      setTimeout(() => location.reload(), 700);
+    },
     diary: (_, target) => openSheet('diary', target),
     menu: (_, target) => openSheet('menu', target),
     feeling: () => say(feeling()),
