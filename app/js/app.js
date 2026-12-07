@@ -9,9 +9,15 @@
   const quiz = window.HVQuiz;
   const metrics = window.HVMetrics;
   const ambience = window.HVAmbience;
-  // Платные города: открываются кодом после оплаты, отметка хранится на устройстве.
-  const PACK = { ids: ['sergiev-posad', 'yaroslavl'], price: '199 ₽', title: 'Сергиев Посад и Ярославль', payUrl: '' };
+  // Платные города: оплата в ЮKassa через сервер Хвостика, после оплаты города открываются сами.
+  // Отметка хранится на устройстве; код из чека — только чтобы открыть на другом телефоне.
+  const PACK = { ids: ['sergiev-posad', 'yaroslavl'], price: '199 ₽', title: 'Сергиев Посад и Ярославль',
+    api: 'https://time-ticket.ru/hvostik/api' };
+  // Проверка на учебной ЮKassa: ?check=1&payapi=local — только на этом компьютере.
+  if (new URLSearchParams(location.search).get('payapi') === 'local' && location.hostname === '127.0.0.1') PACK.api = 'http://127.0.0.1:18991/hvostik/api';
   const packKey = 'hvostik.v1.pack';
+  const payKey = 'hvostik.v1.payment';
+  let payNote = '';
   let packOpen = false;
   try { packOpen = localStorage.getItem(packKey) === '1'; } catch { /* приватный режим */ }
   if (packOpen) window.HV_CITIES.forEach((place) => { if (PACK.ids.includes(place.id)) place.доступно = true; });
@@ -706,7 +712,7 @@
       </section>`;
   }
 
-  const APP_VERSION = '1.1';
+  const APP_VERSION = '1.2';
 
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>
@@ -755,16 +761,73 @@
 
   function packSheet() {
     if (packOpen) return `<h2 id="sheet-title" tabindex="-1">Города открыты</h2><p>${toHtml(PACK.title)} уже ждут на карте.</p>`;
+    if (payNote) return `<h2 id="sheet-title" tabindex="-1">${payNote.startsWith('Готово') ? 'Спасибо!' : 'Оплата'}</h2><p>${toHtml(payNote)}</p>
+      ${payNote.startsWith('Готово') ? '' : action('Проверить ещё раз', 'pack-check', { glyph: 'check' })}`;
     return `<h2 id="sheet-title" tabindex="-1">${toHtml(PACK.title)}</h2>
       <p>${toHtml(pet?.name ?? 'Питомец')} поедет к Троице-Сергиевой лавре и матрёшкам, на Стрелку Волги и к медведю с герба Ярославля.
         Рассказы, сувениры и две викторины.</p>
-      <p class="map-response">${PACK.price} один раз — навсегда, без подписки.</p>
-      ${PACK.payUrl ? `<a class="primary" href="${toHtml(PACK.payUrl)}" target="_blank" rel="noopener">${icon('next')}<span>Оплатить ${PACK.price}</span></a>
-        <p class="map-response">После оплаты придёт код — введите его ниже.</p>` : '<p class="map-response">Оплата откроется совсем скоро.</p>'}
-      <label class="pack-label" for="pack-code">Код после оплаты</label>
-      <input id="pack-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KOT-XXXX-XXXX" maxlength="20">
-      ${action('Открыть по коду', 'pack-code', { glyph: 'check' })}
-      <p id="pack-result" role="status"></p>`;
+      <p class="map-response">${PACK.price} один раз — навсегда, без подписки. Города откроются сразу после оплаты.</p>
+      <label class="pack-label" for="pack-email">Почта для чека</label>
+      <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
+      ${action(`Оплатить ${PACK.price}`, 'pack-pay', { glyph: 'next' })}
+      <p id="pack-result" role="status"></p>
+      <p class="pack-small">Картой или через СБП на странице ЮKassa. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
+      <details class="pack-restore"><summary>Уже оплатили на другом телефоне?</summary>
+        <label class="pack-label" for="pack-code">Код из чека</label>
+        <input id="pack-code" class="pack-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KOT-XXXX-XXXX" maxlength="20">
+        ${action('Открыть по коду', 'pack-code', { kind: 'text-button', glyph: 'check' })}
+      </details>`;
+  }
+
+  function unlockPack() {
+    try { localStorage.setItem(packKey, '1'); } catch { return false; }
+    try { localStorage.removeItem(payKey); } catch { /* не важно */ }
+    globalThis.HVMetrika?.goal('pack_unlock');
+    return true;
+  }
+
+  async function payApi(path, body) {
+    const response = await fetch(PACK.api + path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Не получилось связаться с оплатой. Попробуйте ещё раз.');
+    return data;
+  }
+
+  // Вернулись из ЮKassa (или открыли приложение позже): спросить сервер, прошла ли оплата.
+  async function checkPayment(tries = 1) {
+    let id = '';
+    try { id = localStorage.getItem(payKey) || ''; } catch { return; }
+    const back = location.hash === '#paid';
+    if (back) history.replaceState(null, '', location.pathname + location.search);
+    if (!id || packOpen) return;
+    for (let i = 0; i < tries; i += 1) {
+      try {
+        const result = await payApi(`/pay/${encodeURIComponent(id)}/check`);
+        if (result.status === 'succeeded') {
+          if (unlockPack()) {
+            payNote = 'Готово! Сергиев Посад и Ярославль открыты — Пряник уже смотрит на карту.';
+            openSheet('pack');
+            setTimeout(() => location.reload(), 1500);
+          }
+          return;
+        }
+        if (result.status === 'canceled') {
+          try { localStorage.removeItem(payKey); } catch { /* не важно */ }
+          if (back || tries > 1) {
+            payNote = '';
+            openSheet('pack');
+            $('#pack-result').textContent = 'Оплата не прошла, деньги не списаны. Можно попробовать ещё раз.';
+          }
+          return;
+        }
+      } catch { /* сеть: попробуем ещё */ }
+      if (i < tries - 1) await new Promise((done) => setTimeout(done, 3000));
+    }
+    if (back || tries > 1) {
+      payNote = 'Ждём подтверждения оплаты от банка. Обычно это минута — нажмите «Проверить ещё раз».';
+      openSheet('pack');
+    }
   }
 
   async function packCodeOk(raw) {
@@ -1062,7 +1125,29 @@
     metrics: (_, target) => openSheet('metrics', target),
     pack: (_, target) => {
       globalThis.HVMetrika?.goal('pack_open');
+      payNote = '';
       openSheet('pack', target);
+    },
+    'pack-pay': async (_, target) => {
+      const result = $('#pack-result');
+      const email = ($('#pack-email')?.value ?? '').trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { result.textContent = 'Напишите почту — на неё придёт чек.'; return; }
+      target.disabled = true;
+      result.textContent = 'Открываю оплату…';
+      try {
+        const pay = await payApi('/pay', { email, back: location.origin + location.pathname });
+        localStorage.setItem(payKey, pay.id);
+        globalThis.HVMetrika?.goal('pack_pay');
+        location.href = pay.url;
+      } catch (error) {
+        result.textContent = error.message;
+        target.disabled = false;
+      }
+    },
+    'pack-check': async (_, target) => {
+      target.disabled = true;
+      await checkPayment(3);
+      if (target.isConnected) target.disabled = false;
     },
     'pack-code': async () => {
       const result = $('#pack-result');
@@ -1070,8 +1155,7 @@
         result.textContent = 'Код не подошёл. Проверьте буквы и цифры.';
         return;
       }
-      try { localStorage.setItem(packKey, '1'); } catch { result.textContent = 'Не получилось сохранить: выключите приватный режим.'; return; }
-      globalThis.HVMetrika?.goal('pack_unlock');
+      if (!unlockPack()) { result.textContent = 'Не получилось сохранить: выключите приватный режим.'; return; }
       result.textContent = 'Готово! Открываю города…';
       setTimeout(() => location.reload(), 700);
     },
@@ -1228,6 +1312,7 @@
   transition({ focus: false, speak: absence <= 30 * 60000 || !['free', 'sleep', 'trip'].includes(currentMode(now)) });
   if (absence > 30 * 60000) greet();
   maybeFinale();
+  checkPayment(location.hash === '#paid' ? 6 : 1);
   setInterval(() => {
     if (!document.hidden) refresh(Date.now());
   }, 60000);

@@ -745,9 +745,14 @@ input:not([type="checkbox"]) {
 
 /* Экран платных городов */
 .pack-label { display: block; margin-top: 14px; font-size: .8rem; color: #e4c6a8; }
-#pack-code { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 223, 162, .35);
+.pack-input { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 223, 162, .35);
   background: rgba(0, 0, 0, .25); color: #fff3e0; font: 600 1rem/1.2 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 #pack-result { min-height: 1.3em; margin-top: 8px; color: #ffcf8f; }
+.pack-input[type=email] { font-family: inherit; font-weight: 500; letter-spacing: 0; text-transform: none; margin-bottom: 12px; }
+.pack-small { font-size: .78rem; opacity: .8; }
+.pack-small a { color: #ffcf8f; }
+.pack-restore { margin-top: 14px; font-size: .85rem; }
+.pack-restore summary { cursor: pointer; color: #e4c6a8; }
 
 /* Карта поездки 07.12: зимняя подложка, железная дорога, вагон с Пряником, расписание */
 .destination-name, .map-town-name { fill: #2a2621; stroke: #fbf8f1; stroke-width: 3.6px; font-weight: 700; font-size: 13px; }
