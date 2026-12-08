@@ -232,6 +232,13 @@
   const sceneClips = {
     'arrive:tula': { cat: 'tula-arrive-cat-winter', dog: 'tula-arrive-dog-winter' },
     'tula-samovar': { cat: 'tula-samovar-cat-winter', dog: 'tula-samovar-dog-winter' },
+    // 08.12: платные города — сняты только с котом (пёс под замком).
+    'arrive:sergiev-posad': { cat: 'sergiev-posad-arrive-cat-winter' },
+    'sergiev-posad-lavra': { cat: 'sergiev-posad-lavra-cat-winter' },
+    'sergiev-posad-matryoshka': { cat: 'sergiev-posad-matryoshka-cat-winter' },
+    'arrive:yaroslavl': { cat: 'yaroslavl-arrive-cat-winter' },
+    'yaroslavl-strelka': { cat: 'yaroslavl-strelka-cat-winter' },
+    'yaroslavl-bear': { cat: 'yaroslavl-bear-cat-winter' },
   };
   // У кота чистовой фильм поездки 40,6 с со звуком: зациклен на всю дорогу (владелец 03.12), звук по opt-in; у пса пока прежний ролик.
   const trainClips = { cat: 'train-cat-trip', dog: 'train-dog-winter' };
@@ -712,7 +719,7 @@
       </section>`;
   }
 
-  const APP_VERSION = '1.3';
+  const APP_VERSION = '1.4';
 
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>

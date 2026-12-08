@@ -16,7 +16,7 @@
       talk: 'video/dog/hello.mp4',
     },
   };
-  const VERSION = '20261129-winter1';
+  const VERSION = '20261208-cities1';
   // Важность момента: разговор не перебивает ласку, еду и радость.
   const RANK = { idle: 0, talk: 1, pet: 2, eat: 2, joy: 3 };
   const FADE = 220;
