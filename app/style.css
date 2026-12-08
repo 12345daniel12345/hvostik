@@ -761,6 +761,7 @@ input:not([type="checkbox"]) {
 .rail-casing { stroke: #23282d; stroke-width: 4.6; }
 .rail-base { stroke: #fbfaf6; stroke-width: 2.8; }
 .rail-ties { stroke: #23282d; stroke-width: 2.8; stroke-dasharray: 4.5 4.5; }
+.rail-muted { opacity: .16; }
 .route-progress { stroke: #e8a24c; stroke-width: 3.4; stroke-linecap: round; }
 .map-stop circle { fill: #fbfaf6; stroke: #23282d; stroke-width: 1.5px; }
 .map-stop[data-passed] circle { fill: #e8a24c; stroke: #7a4a16; }

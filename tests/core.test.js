@@ -228,6 +228,21 @@ test('в текстах не осталось «дел для себя»', () =>
   assert.ok(!/полезн|сделай дело|одно дело|заварить чай/i.test(text));
 });
 
+test('в дороге нет ложного «вечером», реплики имеют готовые записи', () => {
+  assert.ok(!JSON.stringify(story.voice).includes('Позвоню вечером'));
+  const context = { window: {} };
+  require('vm').runInNewContext(
+    fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'voice-files.js'), 'utf8'),
+    context
+  );
+  for (const species of ['cat', 'dog']) {
+    const text = story.voice[species].road[0].replace('{to}', 'Тулу');
+    const file = context.window.HV_VOICE_FILES[species][text];
+    assert.ok(file, 'нет записи: ' + text);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'app', 'audio', species, file)), file);
+  }
+});
+
 test('у обоих питомцев есть все реплики', () => {
   const keys = Object.keys(story.voice.cat).sort();
   assert.deepEqual(Object.keys(story.voice.dog).sort(), keys);
@@ -331,6 +346,32 @@ test('свайпы: в сторону, вверх и вниз', () => {
   assert.equal(isSwipe('side', -75, 14), true); assert.equal(isSwipe('side', 34, 0), false);
   assert.equal(isSwipe('up', 13, -68), true); assert.equal(isSwipe('up', 6, 75), false);
   assert.equal(isSwipe('down', -14, 77), true); assert.equal(isSwipe('down', 0, 26), false);
+});
+
+console.log('\nДомен и переезд');
+
+test('свой домен задан для GitHub Pages, корень ведёт в игру', () => {
+  const root = path.join(__dirname, '..');
+  assert.equal(fs.readFileSync(path.join(root, 'CNAME'), 'utf8').trim(), 'hvostikplay.ru');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(index.includes('content="0; url=https://hvostikplay.ru/app/"'));
+});
+
+test('старый адрес ведёт на новый с параметрами, новый и локальный не переадресуются', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'app', 'js', 'redirect.js'), 'utf8');
+  const redirect = (address) => {
+    const location = new URL(address);
+    let target = null;
+    location.replace = (value) => { target = value; };
+    require('vm').runInNewContext(source, { location });
+    return target;
+  };
+  assert.equal(
+    redirect('https://12345daniel12345.github.io/hvostik/app/?x=1#paid'),
+    'https://hvostikplay.ru/app/?x=1#paid'
+  );
+  assert.equal(redirect('https://hvostikplay.ru/app/'), null);
+  assert.equal(redirect('http://127.0.0.1:8766/app/?check=1'), null);
 });
 
 console.log(`\nИтог: пройдено ${passed} проверок` + (process.exitCode ? ', есть ошибки' : ', ошибок нет'));

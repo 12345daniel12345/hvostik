@@ -66,8 +66,9 @@ window.HVRouteMap = (() => {
   }
 
   // Железная дорога как на картах: тёмная окантовка, белое полотно с чёрными шпалами-штрихами; пройденное — янтарём.
-  function railLine(d, progress = true) {
-    return `<path class="rail-casing" d="${d}"></path><path class="rail-base" d="${d}"></path><path class="rail-ties" d="${d}"></path>
+  function railLine(d, progress = true, muted = false) {
+    const className = muted ? ' rail-muted' : '';
+    return `<path class="rail-casing${className}" d="${d}"></path><path class="rail-base${className}" d="${d}"></path><path class="rail-ties${className}" d="${d}"></path>
       ${progress ? `<path class="route-progress" data-at-start d="${d}"></path>` : ''}`;
   }
 
@@ -181,12 +182,14 @@ window.HVRouteMap = (() => {
     const coordinates = terrain.corridor;
     const view = frame(asPoints(coordinates));
     const d = path(coordinates, view);
+    const selectedRoad = railRoute(pet.location, selected);
     const ids = places.map(({ id }) => id);
     return `<div class="destination-map" aria-label="Карта городов первого маршрута">
       <svg class="route-map" viewBox="0 0 ${width} ${height}" aria-hidden="true">
         ${geography(view)}
         ${townAreas(view, corridor)}
-        ${railLine(d, false)}
+        ${railLine(d, false, true)}
+        ${selectedRoad ? railLine(path(selectedRoad.coordinates, view), false) : ''}
         ${places.map(({ id }) => {
           const point = view.place(project(towns.get(id).lon, towns.get(id).lat));
           const [dx, dy, anchor] = labelOffsets[id];

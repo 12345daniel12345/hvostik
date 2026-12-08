@@ -712,7 +712,7 @@
       </section>`;
   }
 
-  const APP_VERSION = '1.2';
+  const APP_VERSION = '1.3';
 
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>
