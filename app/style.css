@@ -732,6 +732,71 @@ input:not([type="checkbox"]) {
 
 /* После фильма поездки кот остаётся живым в вагоне; повтор фильма — вторичная кнопка. */
 .scene-bottom.journey-bottom { padding-top: 12px; }
+
+#screen[data-mode="tula-adventure"]:has(.tula-search)::before {
+  background: linear-gradient(180deg, #1a140ff0, #17120ed9 52%, #15110ef5);
+}
+.tula-search {
+  display: grid;
+  gap: 10px;
+  margin-block: auto;
+  padding-block: 16px 6px;
+}
+.tula-search h2 {
+  display: grid;
+  align-items: center;
+  min-height: 2.28em;
+  text-align: center;
+  font: 500 clamp(21px, 5.9vw, 29px)/1.14 Georgia, serif;
+  text-wrap: balance;
+}
+.tula-search-photo {
+  position: relative;
+  width: min(100%, 37dvh, 300px);
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 12px 34px #100a0799;
+}
+.tula-search-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+.tula-spot {
+  position: absolute;
+  top: var(--spot-y);
+  left: var(--spot-x);
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.tula-spot span {
+  width: 28px;
+  aspect-ratio: 1;
+  border: 2px solid #fff2cb;
+  border-radius: 50%;
+  background: #2b190d54;
+  box-shadow: 0 0 0 2px #2c180dbf, 0 2px 11px #160e09c7;
+}
+.tula-spot:is(:hover, :focus-visible) span { background: #efbd6b66; }
+.tula-spot.is-checked span { opacity: .45; }
+.tula-hint {
+  min-height: 2.5em;
+  color: #f3d4aa;
+  text-align: center;
+  font-size: .93rem;
+}
+.tula-caption { min-height: 4rem; }
+.tula-search .subtitle { font-size: .86rem; }
 .replay-trip {
   align-self: center;
   border: 1px solid var(--line);

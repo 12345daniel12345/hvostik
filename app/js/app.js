@@ -206,6 +206,7 @@
     if (guestMode) return 'guest';
     if (!pet || editing) return 'select';
     if (replay) return 'replay';
+    if (pet.tulaAdventure >= 1 && pet.tulaAdventure <= 5 && !pet.trip && !pet.scene) return 'tula-adventure';
     const state = H.stateOf(pet);
     return state === 'free' && H.isAsleep(pet, now) ? 'sleep' : state;
   }
@@ -239,13 +240,25 @@
     'arrive:yaroslavl': { cat: 'yaroslavl-arrive-cat-winter' },
     'yaroslavl-strelka': { cat: 'yaroslavl-strelka-cat-winter' },
     'yaroslavl-bear': { cat: 'yaroslavl-bear-cat-winter' },
+    'sergiev-posad-lavra:3': { cat: 'sergiev-posad-lavra-talk-nataly' },
+    'sergiev-posad-matryoshka:3': { cat: 'sergiev-posad-matryoshka-talk-nataly' },
+    'yaroslavl-strelka:0': { cat: 'yaroslavl-strelka-talk-nataly' },
+    'yaroslavl-bear:3': { cat: 'yaroslavl-bear-talk-nataly' },
+  };
+  const introClip = 'cat-intro-nataly';
+  const sceneClipDelays = {
+    'intro:0': 8300,
+    'sergiev-posad-lavra:3': 8300,
+    'sergiev-posad-matryoshka:3': 7400,
+    'yaroslavl-strelka:0': 8300,
+    'yaroslavl-bear:3': 8300,
   };
   // У кота чистовой фильм поездки 40,6 с со звуком: зациклен на всю дорогу (владелец 03.12), звук по opt-in; у пса пока прежний ролик.
   const trainClips = { cat: 'train-cat-trip', dog: 'train-dog-winter' };
   // Каждая поездка кота начинается с фильма выезда из дома (сборы + выход, один раз), затем — зацикленная дорога (владелец 05.12).
   const departureClip = 'sbory-vykhod';
   function liveFor(view, animal, id, activityId) {
-    if (view === 'select' || view === 'sleep') return null;
+    if (view === 'select' || view === 'sleep' || view === 'tula-adventure') return null;
     // После фильма поездки кот остаётся живым в своём вагоне (фон `img/bg/train.webp`).
     if (view === 'trip') return 'train';
     const place = !id ? home.id : id;
@@ -254,7 +267,7 @@
     return liveBackgrounds[place] ?? null;
   }
   function playScene(key) {
-    const name = sceneClips[key]?.[pet.species];
+    const name = sceneClips[`${key}:0`]?.[pet.species] ?? sceneClips[key]?.[pet.species];
     if (name) media.scene(name);
   }
 
@@ -349,10 +362,118 @@
   function introView() {
     const total = story.voice[pet.species].intro.length;
     const i = introIndex();
+    const shortAdventure = canStartTulaAdventure();
     return `${header(pet.name, 'Дома', { glyph: 'home' })}
-      <div class="scene-bottom">${subtitle()}${dots(total, i)}
-        ${action('Куда поедем?', 'intro-skip', { glyph: 'map', attrs: 'aria-haspopup="dialog"' })}
+      <div class="scene-bottom">${i === 0 && pet.species === 'cat' ? aiVideo() : ''}${subtitle()}${dots(total, i)}
+        ${shortAdventure ? action('Найти сувенир в Туле', 'start-tula-adventure', { glyph: 'stamp' }) : ''}
+        ${action(shortAdventure ? 'Открыть карту поездок' : 'Куда поедем?', 'intro-skip',
+          { kind: shortAdventure ? 'text-button' : 'primary', glyph: 'map', attrs: 'aria-haspopup="dialog"' })}
       </div>`;
+  }
+
+  const tulaMuseum = H.findActivity(story, 'tula-samovar');
+  const tulaSearch = {
+    2: {
+      prompt: 'Найди самовар выше Пряника.',
+      feedback: 'Нажми на кружок на фотографии.',
+      hint: 'Ищи справа. У большого самовара есть крышка и краник.',
+      spots: [['window', 'Окно', 18, 30], ['shelf', 'Самовары на полке', 59, 35], ['large', 'Большой самовар', 87, 37]],
+      answer: 'large',
+    },
+    3: {
+      prompt: 'Найди краник, из которого льётся вода.',
+      feedback: 'Большой самовар найден!',
+      hint: 'Краник выступает вперёд и загибается вниз.',
+      spots: [['lid', 'Крышка', 91, 26], ['tap', 'Изогнутый краник', 72, 48], ['base', 'Подставка', 88, 66]],
+      answer: 'tap',
+    },
+    4: {
+      prompt: 'Найди самый маленький самовар на верхней полке.',
+      feedback: 'Краник найден!',
+      hint: 'Посмотри на левый край верхней полки, рядом с окном.',
+      spots: [['tiny', 'Маленький самовар слева наверху', 56, 22], ['tall', 'Высокий самовар справа наверху', 80, 19],
+        ['lower', 'Самовар на нижней полке', 59, 42]],
+      answer: 'tiny',
+    },
+  };
+
+  function canStartTulaAdventure() {
+    return pet?.species === 'cat' && pet.location === home.id && !pet.firstTripDone && !pet.trip && !pet.scene && !pet.tulaAdventure;
+  }
+
+  function tulaAdventureView() {
+    const step = pet.tulaAdventure;
+    const head = header(pet.name, step === 1 ? 'Первая остановка · Тула' : 'В музее самоваров', { glyph: 'pin' });
+    if (step === 1) {
+      return `${head}<div class="scene-bottom">
+        <p class="subtitle">В музее самоваров тебя ждёт первый сувенир. Сможешь его отыскать?</p>
+        ${action('Зайти в музей', 'enter-tula-museum', { glyph: 'next' })}
+      </div>`;
+    }
+    if (step === 5) {
+      return `${head}<div class="scene-bottom">
+        <div class="souvenir-reveal">${treatIcon('samovar-milk')}<div><small>Первый сувенир · уже в дневнике</small>
+          <strong>${toHtml(tulaMuseum.souvenir.name)}</strong></div></div>
+        ${action('Открыть дневник', 'finish-tula-adventure', { glyph: 'book' })}
+        ${action('Продолжить по Туле', 'continue-tula', { kind: 'text-button', glyph: 'pin' })}
+      </div>`;
+    }
+    const task = tulaSearch[step];
+    return `${head}
+      <section class="tula-search" aria-labelledby="tula-task">
+        <h2 id="tula-task">${toHtml(task.prompt)}</h2>
+        <div class="tula-search-photo">
+          <img src="img/scenes/tula-samovar-cat-winter.webp" alt="Пряник у окна, полок и большого самовара" width="540" height="836" draggable="false">
+          ${task.spots.map(([id, label, left, top]) => `
+            <button class="tula-spot" type="button" data-action="tula-search-spot" data-id="${id}"
+              style="--spot-x:${left}%;--spot-y:${top}%" aria-label="${toHtml(label)}"><span aria-hidden="true"></span></button>`).join('')}
+        </div>
+        <p class="tula-hint" id="tula-hint" role="status">${toHtml(task.feedback)}</p>
+        <div class="tula-caption">${subtitle()}</div>
+      </section>`;
+  }
+
+  function startTulaAdventure() {
+    if (!canStartTulaAdventure()) return;
+    closeSheet(false);
+    save({ ...H.seeIntro(pet), tulaAdventure: 1 });
+    globalThis.HVMetrika?.goal('tula_adventure_start');
+    transition();
+  }
+
+  function findTulaSpot(id, target) {
+    if (mode !== 'tula-adventure') return;
+    const step = pet.tulaAdventure;
+    const task = tulaSearch[step];
+    if (!task) return;
+    if (id !== task.answer) {
+      target.classList.add('is-checked');
+      $('#tula-hint').textContent = task.hint;
+      return;
+    }
+    if (step < 4) {
+      save({ ...pet, tulaAdventure: step + 1 });
+      transition();
+      return;
+    }
+    const now = Date.now();
+    const tula = 'tula';
+    const next = { ...H.tick(pet, now), location: tula, firstTripDone: true,
+      visited: pet.visited.includes(tula) ? pet.visited : pet.visited.concat(tula),
+      arrival: { cityId: tula, stage: 'choose', at: now } };
+    save({ ...H.closeScene(H.doActivity(next, tulaMuseum.id, story, now).pet), tulaAdventure: 5 });
+    metrics.record('first-souvenir', tula, now);
+    globalThis.HVMetrika?.goal('first_souvenir');
+    transition();
+    media.react(art, 'joy');
+  }
+
+  function finishTulaAdventure(toDiary) {
+    if (mode !== 'tula-adventure' || pet.tulaAdventure !== 5) return;
+    const arrival = { cityId: 'tula', stage: 'choose', at: Date.now(), source: 'explore' };
+    save({ ...pet, arrival: toDiary ? null : arrival, tulaAdventure: 'complete' });
+    transition({ speak: false });
+    if (toDiary) openSheet('diary');
   }
 
   function freeActionId(now) {
@@ -483,12 +604,18 @@
     mode = currentMode(now);
     if (mode !== 'trip') filmDone = false;
     const animal = mode === 'select' ? selected : guestMode ? guest?.species ?? 'cat' : pet.species;
-    const id = guestMode ? guest?.cityId : replay?.cityId ?? pet?.location;
-    const activityId = mode === 'scene' || mode === 'replay' ? (replay ?? pet.scene)?.activityId : null;
+    const id = mode === 'tula-adventure' ? 'tula' : guestMode ? guest?.cityId : replay?.cityId ?? pet?.location;
+    const activityId = mode === 'tula-adventure' && pet.tulaAdventure > 1 ? tulaMuseum.id
+      : mode === 'scene' || mode === 'replay' ? (replay ?? pet.scene)?.activityId : null;
+    const clip = mode === 'intro' && introIndex() === 0 && animal === 'cat'
+      ? introClip
+      : mode === 'trip' && !filmDone
+        ? (animal === 'cat' && pet.trip.from === home.id && !pet.trip.departureSeen && !reducedMotion.matches ? departureClip : trainClips[animal])
+        : null;
     media.mount(art, frameFor(mode, animal, id, activityId), {
       video: mode !== 'guest' && id === home.id && mode !== 'select',
       live: liveFor(mode, animal, id, activityId),
-      clip: mode === 'trip' && !filmDone ? (animal === 'cat' && pet.trip.from === home.id && !pet.trip.departureSeen && !reducedMotion.matches ? departureClip : trainClips[animal]) : null,
+      clip,
       animal,
     });
     art.dataset.fur = mode === 'select' || guestMode ? '' : pet.color;
@@ -503,6 +630,7 @@
     controls.innerHTML = ({
       select: selection, intro: introView, free: freeView, sleep: freeView, trip: tripView,
       call: callView, choose: choicesView, scene: storyView, replay: storyView, guest: guestView,
+      'tula-adventure': tulaAdventureView,
     })[mode](now);
     paintRings();
     paintNote();
@@ -511,7 +639,7 @@
     if (mode === 'trip' && filmDone && pet?.species === 'cat') ambience.start();
     else ambience.stop();
     if (focus && !dialog.open) {
-      const title = $('#scene-title');
+      const title = $('#tula-task') ?? $('#scene-title');
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
@@ -519,13 +647,26 @@
 
   function startSceneSpeech(now = Date.now()) {
     if (mode === 'intro') {
-      const last = introIndex() === story.voice[pet.species].intro.length - 1;
-      say(phrase('intro', { name: pet.name }, introIndex()), last ? null : introNext);
+      const index = introIndex();
+      const last = index === story.voice[pet.species].intro.length - 1;
+      say(phrase('intro', { name: pet.name }, index), last || index === 0 ? null : introNext);
+      if (index === 0) autoTimer = setTimeout(introNext, sceneClipDelays['intro:0']);
+    } else if (mode === 'tula-adventure') {
+      const step = pet.tulaAdventure;
+      if (step === 2 || step === 4) say(H.sceneLines(tulaMuseum, pet.species)[step === 2 ? 0 : 2]);
+      if (step === 5) say(phrase('after'));
     } else if (mode === 'choose' && pet.arrival.source === 'explore') say(phrase('explore'));
-    else if (mode === 'choose') say(phrase('call', { in: cases(pet.arrival.cityId).in }));
+    else if (mode === 'choose') {
+      const cityId = pet.arrival.cityId;
+      say(story.voice[pet.species].callByCity?.[cityId] ?? phrase('call', { in: cases(cityId).in }));
+    }
     else if (mode === 'scene' || mode === 'replay') {
-      const { lines, index } = sceneInfo();
-      say(lines[index] ?? '', index < lines.length ? nextStory : null);
+      const { activity, lines, index } = sceneInfo();
+      const key = `${activity.id}:${index}`;
+      const delay = sceneClipDelays[key];
+      if (sceneClips[key]?.[pet.species]) playScene(key);
+      say(lines[index] ?? '', index < lines.length && !delay ? nextStory : null);
+      if (index < lines.length && delay) autoTimer = setTimeout(nextStory, delay);
     }
     else if (mode === 'trip') say(phrase('road', { to: cases(pet.trip.to).to, time: clock(pet.trip.arriveAt) }));
     else if (mode === 'free' || mode === 'sleep') say(feeling(now));
@@ -719,12 +860,13 @@
       </section>`;
   }
 
-  const APP_VERSION = '1.4';
+  const APP_VERSION = '1.5';
 
   function menuSheet() {
     return `<h2 id="sheet-title" tabindex="-1">Меню</h2>
       <div class="settings">
         ${action('Выбор питомца', 'select', { kind: 'setting', glyph: 'paw' })}
+        ${canStartTulaAdventure() ? action('Первое приключение в Туле', 'start-tula-adventure', { kind: 'setting', glyph: 'stamp' }) : ''}
         <label class="setting">${icon('heart')}<span>Детский режим</span><input type="checkbox" id="child-mode" ${child ? 'checked' : ''}></label>
         <label class="setting">${icon('book')}<span>Субтитры</span><input type="checkbox" id="subs-mode" ${subs ? 'checked' : ''}></label>
         <label class="setting">${icon('phone')}<span>Голос питомца</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
@@ -813,6 +955,7 @@
         const result = await payApi(`/pay/${encodeURIComponent(id)}/check`);
         if (result.status === 'succeeded') {
           if (unlockPack()) {
+            globalThis.HVMetrika?.goal('pack_payment_confirmed');
             payNote = 'Готово! Сергиев Посад и Ярославль открыты — Пряник уже смотрит на карту.';
             openSheet('pack');
             setTimeout(() => location.reload(), 1500);
@@ -1106,6 +1249,15 @@
   const actions = {
     'cancel-select': () => { editing = false; transition(); },
     'intro-skip': completeIntro,
+    'start-tula-adventure': startTulaAdventure,
+    'enter-tula-museum': () => {
+      if (mode !== 'tula-adventure' || pet.tulaAdventure !== 1) return;
+      save({ ...pet, tulaAdventure: 2 });
+      transition();
+    },
+    'tula-search-spot': findTulaSpot,
+    'finish-tula-adventure': () => finishTulaAdventure(true),
+    'continue-tula': () => finishTulaAdventure(false),
     'close-sheet': () => closeSheet(),
     'close-note': () => {
       save({ ...pet, roadPostcard: null });
@@ -1187,7 +1339,14 @@
     activity: (id) => {
       const now = Date.now();
       const result = H.doActivity(H.tick(pet, now), id, story, now);
-      if (result.changed) { save(result.pet); transition(); playScene(id); }
+      if (result.changed) {
+        save(result.pet);
+        if (paidCity(pet.location) && metrics.record('paid-activity', pet.location, now)) {
+          globalThis.HVMetrika?.goal('paid_city_activity');
+        }
+        transition();
+        playScene(id);
+      }
     },
     'skip-story': skipStory,
     'finish-story': finishStory,

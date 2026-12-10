@@ -10,7 +10,7 @@
   background: #1c1713;
   animation: photo-in 450ms var(--ease) both;
 }
-.pet-layer.pet-previous { animation: none; }
+.pet-layer.pet-previous { animation: photo-out 450ms var(--ease) both; }
 .pet-frame { overflow: hidden; }
 .pet-frame img, .pet-video {
   display: block;
@@ -113,6 +113,7 @@
   animation: speech-light 950ms ease-in-out infinite alternate;
 }
 @keyframes photo-in { from { opacity: 0; } }
+@keyframes photo-out { to { opacity: 0; } }
 @keyframes speech-light { from { opacity: .24; } to { opacity: .78; } }
 
 .flying-treat {
@@ -144,6 +145,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet-layer, .pet-layer.pet-previous { animation: none; }
   .pet-live-scene .pet-frame img, .scene-clip { transition: none; }
 }
 

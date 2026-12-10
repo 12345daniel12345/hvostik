@@ -33,7 +33,7 @@
   const TRIP_FILM = 'train-cat-trip';
   // Фильм выезда из дома (сборы + выход, 32,8 с): один раз в начале поездки кота, без петли, затем дорога (владелец 05.12).
   const DEPARTURE_FILM = 'sbory-vykhod';
-  const CLIP_VERSION = { [TRIP_FILM]: '20261203-music1', [DEPARTURE_FILM]: '20261206-mashina0205' };
+  const CLIP_VERSION = { [TRIP_FILM]: '20261203-music1', [DEPARTURE_FILM]: '20261206-mashina0205', 'cat-intro-nataly': '20261209-nataly1' };
 
   function makeSceneVideo(name) {
     const video = document.createElement('video');
@@ -103,12 +103,17 @@
 
   let live = null;
 
-  function retire(layer) {
+  function destroyLayer(layer) {
     if (!layer) return;
     layer.querySelectorAll('video').forEach((clip) => clip.pause());
     layer.liveCat?.destroy();
+    layer.remove();
+  }
+
+  function retire(layer) {
+    if (!layer) return;
     layer.classList.add('pet-previous');
-    setTimeout(() => layer.remove(), motion.matches ? 0 : 450);
+    setTimeout(() => destroyLayer(layer), motion.matches ? 0 : 450);
   }
 
   // Живой питомец поверх чистого фона места. Если телефон не умеет WebGL — неподвижный кадр.
@@ -127,7 +132,7 @@
     const cat = root.HVLiveCat?.create(host, animal);
     if (!cat) return false;
     stopTalking();
-    stage.querySelector('.pet-previous')?.remove();
+    stage.querySelectorAll('.pet-previous').forEach(destroyLayer);
     retire(current);
     layer.liveCat = cat;
     stage.append(layer);
@@ -150,7 +155,7 @@
     if (current?.dataset.file === key) return;
     stopTalking();
     const previous = current;
-    stage.querySelector('.pet-previous')?.remove();
+    stage.querySelectorAll('.pet-previous').forEach(destroyLayer);
     retire(previous);
     live = null;
     const layer = document.createElement('div');
@@ -192,7 +197,7 @@
     if (current?.dataset.file === file && current.dataset.video === String(video)) return;
     stopTalking();
     const previous = current;
-    stage.querySelector('.pet-previous')?.remove();
+    stage.querySelectorAll('.pet-previous').forEach(destroyLayer);
     retire(previous);
     live = null;
     const layer = document.createElement('div');
@@ -338,7 +343,7 @@
     return live ? { top: r.top + r.height * head, height: r.height * (1 - head), left: r.left, width: r.width } : r;
   }
 
-  // Ролик-действие питомца в месте: video/scenes/<имя>.mp4. Иначе остаётся живой экран.
+  // Снятое действие питомца в месте: video/scenes/<имя>.mp4. Иначе остаётся живой экран.
   function scene(name) {
     if (!live || !name || motion.matches) return false;
     return live.scene(`video/scenes/${name}.mp4`);

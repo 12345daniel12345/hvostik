@@ -16,7 +16,7 @@
       talk: 'video/dog/hello.mp4',
     },
   };
-  const VERSION = '20261208-cities1';
+  const VERSION = '20261209-nataly1';
   // Важность момента: разговор не перебивает ласку, еду и радость.
   const RANK = { idle: 0, talk: 1, pet: 2, eat: 2, joy: 3 };
   const FADE = 220;
@@ -142,11 +142,23 @@
       }
     }
 
-    // Ролик-действие в месте (Kling): заставка видна до загрузки, затем ролик на весь экран.
+    // Снятое действие в месте: заставка видна до загрузки, затем ролик на весь экран.
     // В конце питомец остаётся живым, а фон за 400 мс возвращается к портретному размытию.
     scene(src) {
-      if (this.stopped || motion.matches || this.clip) return false;
+      if (this.stopped || motion.matches) return false;
       const layer = this.host.parentElement;
+      const url = new URL(src, document.baseURI).href;
+      if (this.clip?.src.startsWith(url)) return true;
+      if (this.clip) {
+        const previous = this.clip;
+        this.clip = null;
+        previous.classList.remove('scene-on');
+        layer.classList.remove('scene-playing');
+        setTimeout(() => {
+          previous.pause();
+          previous.remove();
+        }, 400);
+      }
       const clip = document.createElement('video');
       clip.className = 'scene-clip scene-on';
       clip.muted = true;
