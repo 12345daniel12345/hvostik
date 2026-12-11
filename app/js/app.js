@@ -216,9 +216,10 @@
     if (view === 'sleep') return `live/${animal}-night`;
     if (view === 'trip') return `live/${animal}-train`;
     if (id === 'tula') {
+      const variant = animal === 'cat' ? 'cat-winter-portrait' : `${animal}-winter`;
       return activityId === 'tula-samovar'
-        ? `scenes/tula-samovar-${animal}-winter`
-        : `scenes/tula-arrive-${animal}-winter`;
+        ? `scenes/tula-samovar-${variant}`
+        : `scenes/tula-arrive-${variant}`;
     }
     if (!id || id === home.id || view === 'select') return `${animal}-home`;
     // Свои зимние кадры есть только в Туле; в остальных городах — дорожный кадр.
@@ -231,8 +232,8 @@
   const activityBackgrounds = { 'tula-samovar': 'tula-samovar' };
   // Сюда добавляются только готовые файлы из video/scenes/, чтобы игра не запрашивала несуществующие ролики.
   const sceneClips = {
-    'arrive:tula': { cat: 'tula-arrive-cat-winter', dog: 'tula-arrive-dog-winter' },
-    'tula-samovar': { cat: 'tula-samovar-cat-winter', dog: 'tula-samovar-dog-winter' },
+    'arrive:tula': { cat: 'tula-arrive-cat-winter-portrait', dog: 'tula-arrive-dog-winter' },
+    'tula-samovar': { cat: 'tula-samovar-cat-winter-portrait', dog: 'tula-samovar-dog-winter' },
     // 08.12: платные города — сняты только с котом (пёс под замком).
     'arrive:sergiev-posad': { cat: 'sergiev-posad-arrive-cat-winter' },
     'sergiev-posad-lavra': { cat: 'sergiev-posad-lavra-cat-winter' },
@@ -365,7 +366,7 @@
     const shortAdventure = canStartTulaAdventure();
     return `${header(pet.name, 'Дома', { glyph: 'home' })}
       <div class="scene-bottom">${i === 0 && pet.species === 'cat' ? aiVideo() : ''}${subtitle()}${dots(total, i)}
-        ${shortAdventure ? action('Найти сувенир в Туле', 'start-tula-adventure', { glyph: 'stamp' }) : ''}
+        ${shortAdventure ? action('Отправиться в Тулу', 'start-tula-adventure', { glyph: 'train' }) : ''}
         ${action(shortAdventure ? 'Открыть карту поездок' : 'Куда поедем?', 'intro-skip',
           { kind: shortAdventure ? 'text-button' : 'primary', glyph: 'map', attrs: 'aria-haspopup="dialog"' })}
       </div>`;
@@ -414,7 +415,8 @@
       return `${head}<div class="scene-bottom">
         <div class="souvenir-reveal">${treatIcon('samovar-milk')}<div><small>Первый сувенир · уже в дневнике</small>
           <strong>${toHtml(tulaMuseum.souvenir.name)}</strong></div></div>
-        ${action('Открыть дневник', 'finish-tula-adventure', { glyph: 'book' })}
+          ${action('Послушать рассказ Пряника', 'listen-tula-story', { glyph: 'next' })}
+          ${action('Открыть дневник', 'finish-tula-adventure', { kind: 'text-button', glyph: 'book' })}
         ${action('Продолжить по Туле', 'continue-tula', { kind: 'text-button', glyph: 'pin' })}
       </div>`;
     }
@@ -423,7 +425,7 @@
       <section class="tula-search" aria-labelledby="tula-task">
         <h2 id="tula-task">${toHtml(task.prompt)}</h2>
         <div class="tula-search-photo">
-          <img src="img/scenes/tula-samovar-cat-winter.webp" alt="Пряник у окна, полок и большого самовара" width="540" height="836" draggable="false">
+          <img src="img/scenes/tula-samovar-cat-winter-portrait.webp" alt="Пряник у окна, полок и большого самовара" width="540" height="956" draggable="false">
           ${task.spots.map(([id, label, left, top]) => `
             <button class="tula-spot" type="button" data-action="tula-search-spot" data-id="${id}"
               style="--spot-x:${left}%;--spot-y:${top}%" aria-label="${toHtml(label)}"><span aria-hidden="true"></span></button>`).join('')}
@@ -468,12 +470,16 @@
     media.react(art, 'joy');
   }
 
-  function finishTulaAdventure(toDiary) {
+  function finishTulaAdventure(nextView) {
     if (mode !== 'tula-adventure' || pet.tulaAdventure !== 5) return;
     const arrival = { cityId: 'tula', stage: 'choose', at: Date.now(), source: 'explore' };
-    save({ ...pet, arrival: toDiary ? null : arrival, tulaAdventure: 'complete' });
+    save({ ...pet, arrival: nextView === 'explore' ? arrival : null, tulaAdventure: 'complete' });
+    if (nextView === 'story') {
+      replayStory(tulaMuseum.id);
+      return;
+    }
     transition({ speak: false });
-    if (toDiary) openSheet('diary');
+    if (nextView === 'diary') openSheet('diary');
   }
 
   function freeActionId(now) {
@@ -653,7 +659,7 @@
       if (index === 0) autoTimer = setTimeout(introNext, sceneClipDelays['intro:0']);
     } else if (mode === 'tula-adventure') {
       const step = pet.tulaAdventure;
-      if (step === 2 || step === 4) say(H.sceneLines(tulaMuseum, pet.species)[step === 2 ? 0 : 2]);
+      if (step >= 2 && step <= 4) say(H.sceneLines(tulaMuseum, pet.species)[step - 2]);
       if (step === 5) say(phrase('after'));
     } else if (mode === 'choose' && pet.arrival.source === 'explore') say(phrase('explore'));
     else if (mode === 'choose') {
@@ -1256,8 +1262,9 @@
       transition();
     },
     'tula-search-spot': findTulaSpot,
-    'finish-tula-adventure': () => finishTulaAdventure(true),
-    'continue-tula': () => finishTulaAdventure(false),
+    'listen-tula-story': () => finishTulaAdventure('story'),
+    'finish-tula-adventure': () => finishTulaAdventure('diary'),
+    'continue-tula': () => finishTulaAdventure('explore'),
     'close-sheet': () => closeSheet(),
     'close-note': () => {
       save({ ...pet, roadPostcard: null });

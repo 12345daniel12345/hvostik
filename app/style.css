@@ -752,7 +752,7 @@ input:not([type="checkbox"]) {
 }
 .tula-search-photo {
   position: relative;
-  width: min(100%, 37dvh, 300px);
+  width: min(100%, 33dvh, 300px);
   margin-inline: auto;
   border: 1px solid var(--line);
   border-radius: 20px;
