@@ -1489,4 +1489,5 @@
   setInterval(() => {
     if (!document.hidden) refresh(Date.now());
   }, 60000);
+  window.HVReady = true; // сторож запуска (load-guard.js): игра запустилась
 })();
