@@ -18,7 +18,9 @@ h1 { font-size: clamp(54px,6.6vw,88px); line-height: .99; letter-spacing: -.055e
 .lead { font-size: clamp(17px,1.65vw,22px); line-height: 1.48; max-width: 38ch; }
 .play { display: inline-flex; align-items: center; justify-content: space-between; gap: 1.2em; min-height: 52px; background: #254c39; color: white; border-radius: 8px; padding: .9em 1.3em; font-weight: 650; text-decoration: none; }
 .play:hover { background: #173c28; }
-.details { font-size: .86rem; color: #515d4d; }
+.details { font-size: .86rem; color: #515d4d; text-wrap: balance; }
+.store { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 6px; border: 1px solid #254c39; border-radius: 8px; padding: .7em 1.3em; font-weight: 650; text-decoration: none; }
+.store:hover { background: #fffcf4; }
 figure { margin: 0; }
 .postcard { padding: 10px 10px 0; background: #fffcf4; border: 1px solid #d3cbbb; box-shadow: 2px 6px 18px #4b3b1c13; max-width: 410px; width: 100%; justify-self: end; }
 .postcard img { display: block; width: 100%; height: auto; max-height: 470px; object-fit: cover; object-position: center 78%; }
@@ -64,13 +66,13 @@ footer { border-top:1px solid var(--line); padding: 24px 0; font-size:.84rem; fl
   header { min-height:58px; }
   .hero { grid-template-columns:minmax(0,1fr) 39%; gap:15px 10px; padding:22px 0 28px; }
   .intro { display:contents; }
-  .hero .place, .lead, .play, .details { grid-column:1 / -1; margin:0; }
+  .hero .place, .lead, .play, .store, .details { grid-column:1 / -1; margin:0; }
   .hero .place { grid-row:1; }
   h1 { grid-column:1; grid-row:2; margin:0; font-size:clamp(32px,10.9vw,72px); line-height:1.03; }
   .postcard { grid-column:2; grid-row:2; padding:5px; transform:rotate(2deg); }
   .postcard img { max-height: min(51vw,255px); object-position:center 83%; }
   .postcard figcaption { display:none; }
-  .play { width:100%; }
+  .play, .store { width:100%; }
   .lead { max-width:none; }
   .guide { grid-template-columns:1fr; gap:24px; padding:26px 0; }
   .screen { justify-self:center; }

@@ -12,6 +12,11 @@ for (const link of document.querySelectorAll('[data-play]')) {
   link.addEventListener('click', () => window.HVMetrika?.goal('tula_play_click'));
 }
 if (location.hostname === 'hvostikplay.ru') window.HVMetrika?.init();
+for (const link of document.querySelectorAll('[data-store]')) {
+  link.addEventListener('click', () => {
+    if (typeof window.ym === 'function') window.ym(window.HVMetrika.counterId, 'extLink', link.href);
+  });
+}
 
 // A shared invitation starts a new journey. Never copy location.search,
 // the current player's progress or a click identifier into the invitation.

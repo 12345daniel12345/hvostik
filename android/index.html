@@ -35,8 +35,9 @@
     .lead{font-size:clamp(17px,1.5vw,21px);max-width:40ch;margin:18px 0 23px;text-wrap:pretty}
     .download{display:inline-flex;align-items:center;justify-content:center;gap:16px;min-height:56px;padding:13px 23px;background:#194838;color:#fffdf6;border-radius:14px;font-size:18px;line-height:1.35;font-weight:650;text-decoration:none}
     .download:hover{background:#265d49;color:white}
-    .download svg{flex:none}
     .details{font-size:14px;color:#4e584e;margin:10px 0 0}
+    .file{font-size:15px;margin:14px 0 0;text-wrap:balance}
+    .file-steps{max-width:72ch;margin-top:14px}
     figure{margin:0}
     img{width:100%;height:auto;display:block;border-radius:16px}
     figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:italic 20px Georgia,serif;padding:10px 2px 0}
@@ -63,7 +64,7 @@
       .lead{margin:12px 0 17px}
       .steps{padding:24px 0 12px}
       .download{width:100%;padding:12px;min-height:52px;font-size:17px}
-      .details{text-align:center}
+      .details,.file{text-align:center}
       figcaption{font-size:17px}
       figcaption span,header a{font-size:13px}
       footer{padding:20px 0 34px}
@@ -83,11 +84,9 @@
         <p class="place">Для Android · версия 2.0 · 6+</p>
         <h1 id="title">В Тулу с&nbsp;котом Пряником</h1>
         <p class="lead">Пряник живёт у себя дома: его можно кормить, гладить и играть с ним. А потом вместе сесть на поезд и поехать в Тулу — найти в музее крошечный самовар и привезти фотографию в альбом.</p>
-        <a class="download" download href="hvostik-2.0-18.apk">
-          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
-          Скачать бесплатно
-        </a>
-        <p class="details">APK · 97,2 МБ · Android 9 и новее</p>
+        <a class="download" data-store href="https://www.rustore.ru/catalog/app/ru.hvostikplay.cities">Установить из RuStore</a>
+        <p class="details">Бесплатно · Android 9 и новее</p>
+        <p class="file">Нет RuStore? <a download data-file href="hvostik-2.0-18.apk">Скачайте файл с сайта</a>, APK 97,2&nbsp;МБ</p>
       </div>
       <figure>
         <img src="../tula/pryanik-samovars.webp" width="800" height="470" alt="Рыжий Пряник в зелёном шарфе рассматривает два самовара в музее">
@@ -100,12 +99,19 @@
         <p>Установить игру поможет взрослый. Дом Пряника и Тула бесплатны и работают без интернета. Сергиев Посад и Ярославль открываются отдельно, по 199 руб. за город, разовым платежом через ЮKassa — это решает взрослый после родительской проверки. Рекламы, подписки и регистрации нет.</p>
       </div>
       <ol>
-        <li>Откройте эту страницу на устройстве Android и скачайте файл <strong>hvostik-2.0-18.apk</strong>.</li>
-        <li>Откройте файл в загрузках. Если Android попросит разрешение на установку из браузера, убедитесь, что файл скачан с <strong>hvostikplay.ru</strong>. При предупреждении об угрозе остановитесь и <a href="../tula/" data-web>откройте игру в браузере</a>.</li>
-        <li>Выберите «Установить». Если меняли разрешение для браузера, после установки его можно отключить в настройках Android.</li>
+        <li>Откройте эту страницу на устройстве Android и нажмите <a data-store href="https://www.rustore.ru/catalog/app/ru.hvostikplay.cities">«Установить из RuStore»</a>.</li>
+        <li>На странице игры нажмите «Установить с помощью RuStore». Если этого магазина на устройстве ещё нет, там же есть кнопка «Скачать RuStore».</li>
         <li>Откройте «Хвостик», познакомьтесь с Пряником и нажмите «В Тулу с Пряником». Первое приключение начнётся сразу.</li>
       </ol>
     </section>
+    <details>
+      <summary>Как установить файлом, без RuStore</summary>
+      <ol class="file-steps">
+        <li>Скачайте на устройство Android файл <a download data-file href="hvostik-2.0-18.apk">hvostik-2.0-18.apk</a>.</li>
+        <li>Откройте файл в загрузках. Если Android попросит разрешение на установку из браузера, убедитесь, что файл скачан с <strong>hvostikplay.ru</strong>. При предупреждении об угрозе остановитесь и <a href="../tula/" data-web>откройте игру в браузере</a>.</li>
+        <li>Выберите «Установить». Если меняли разрешение для браузера, после установки его можно отключить в настройках Android.</li>
+      </ol>
+    </details>
     <details>
       <summary>О версии и сохранениях</summary>
       <p>В версии 2.0 у Пряника есть свой дом. Тула бесплатна, Сергиев Посад и Ярославль можно открыть по отдельности. Поезда по карте идут по реальному времени: из Москвы в Тулу — 2 часа 21 минуту. Если у вас стоит прежняя версия 1.5.1, новая установится отдельным приложением.</p>
@@ -131,10 +137,14 @@
       }
       if (location.hostname !== 'hvostikplay.ru' || !window.HVMetrika) return;
       HVMetrika.init();
-      const link = document.querySelector('.download');
-      link.addEventListener('click', () => {
-        if (typeof window.ym === 'function') window.ym(HVMetrika.counterId, 'file', link.href);
-      });
+      // file — скачивание APK, extLink — переход в RuStore. Обоим не нужны цели в кабинете Метрики.
+      for (const [selector, event] of [['[data-file]', 'file'], ['[data-store]', 'extLink']]) {
+        for (const link of document.querySelectorAll(selector)) {
+          link.addEventListener('click', () => {
+            if (typeof window.ym === 'function') window.ym(HVMetrika.counterId, event, link.href);
+          });
+        }
+      }
     });
   </script>
 </body>
