@@ -9,18 +9,27 @@
   const quiz = window.HVQuiz;
   const metrics = window.HVMetrics;
   const ambience = window.HVAmbience;
-  // Платные города: оплата в ЮKassa через сервер Хвостика, после оплаты города открываются сами.
-  // Отметка хранится на устройстве; код из чека — только чтобы открыть на другом телефоне.
-  const PACK = { ids: ['sergiev-posad', 'yaroslavl'], price: '199 ₽', title: 'Сергиев Посад и Ярославль',
-    api: 'https://time-ticket.ru/hvostik/api' };
+  // Платные города: каждый открывается отдельной оплатой в ЮKassa через сервер Хвостика (22.12.2026).
+  // Отметка хранится на устройстве; код из чека — только чтобы открыть город на другом телефоне.
+  const PAID = { price: '199 ₽', amount: 199, api: 'https://time-ticket.ru/hvostik/api', cities: {
+    'sergiev-posad': { product: 'posad', trip: 'к Троице-Сергиевой лавре и матрёшкам', road: 'до Сергиева Посада' },
+    yaroslavl: { product: 'volga', trip: 'на Стрелку Волги и к медведю с герба города', road: 'до Ярославля' },
+  } };
   // Проверка на учебной ЮKassa: ?check=1&payapi=local — только на этом компьютере.
-  if (new URLSearchParams(location.search).get('payapi') === 'local' && location.hostname === '127.0.0.1') PACK.api = 'http://127.0.0.1:18991/hvostik/api';
-  const packKey = 'hvostik.v1.pack';
-  const payKey = 'hvostik.v1.payment';
+  if (new URLSearchParams(location.search).get('payapi') === 'local' && location.hostname === '127.0.0.1') PAID.api = 'http://127.0.0.1:18991/hvostik/api';
+  const packKey = 'hvostik.v1.pack';          // прежний набор: открыты оба города
+  const ownedKey = 'hvostik.v1.cities';       // города, купленные по отдельности
+  const ordersKey = 'hvostik.v1.city-orders'; // начатые оплаты: номер заказа и город, без почты
+  const paidCity = (id) => Boolean(PAID.cities[id]);
+  const readList = (key) => {
+    try { const value = JSON.parse(localStorage.getItem(key)); return Array.isArray(value) ? value : []; } catch { return []; }
+  };
   let payNote = '';
-  let packOpen = false;
-  try { packOpen = localStorage.getItem(packKey) === '1'; } catch { /* приватный режим */ }
-  if (packOpen) window.HV_CITIES.forEach((place) => { if (PACK.ids.includes(place.id)) place.доступно = true; });
+  let payCity = '';
+  let ownedCities = readList(ownedKey).filter(paidCity);
+  try { if (localStorage.getItem(packKey) === '1') ownedCities = Object.keys(PAID.cities); } catch { /* приватный режим */ }
+  window.HV_CITIES.forEach((place) => { if (ownedCities.includes(place.id)) place.доступно = true; });
+  const closedPaid = () => Object.keys(PAID.cities).filter((id) => !ownedCities.includes(id));
   const home = { id: H.HOME_CITY_ID, name: 'Москва', tagline: 'Возвращение домой', coordinates: window.HVMap.home };
   const cities = [home, ...window.HV_CITIES];
   const openCities = cities.filter(({ id }) => H.isOpen(cities, id));
@@ -97,7 +106,6 @@
   const treatIcon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="#ffdfa2" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${foodArt[id]}</svg>`;
   const city = (id) => cities.find((place) => place.id === id);
   const cityName = (id) => city(id)?.name ?? routes.stopName(id);
-  const paidCity = (id) => PACK.ids.includes(id);
   const cases = (id) => story.cases[id] ?? city(id)?.cases ?? { to: cityName(id), in: cityName(id) };
   const clock = (time) => new Date(time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const date = (time) => new Date(time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
@@ -787,7 +795,7 @@
     const open = H.isOpen(cities, place.id);
     return `<button type="button" class="city-chip" data-action="city" data-id="${place.id}"
       aria-pressed="${selectedCity === place.id}" ${open ? '' : 'data-closed'}>
-      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : paidCity(place.id) ? `<small>${PACK.price}</small>` : '<small>Скоро</small>'}
+      ${toHtml(place.name)}${current ? '<small>Я здесь</small>' : visited ? icon('check') : open ? '' : paidCity(place.id) ? `<small>${PAID.price}</small>` : '<small>Скоро</small>'}
     </button>`;
   }
 
@@ -809,7 +817,7 @@
       if (check.reason === 'nap') extra += action('Разбудить', 'wake', { glyph: 'moon' });
     } else if (check.reason === 'here') extra = '<p class="map-response">Я здесь</p>';
     else if (check.reason === 'closed') extra = paidCity(place.id)
-      ? `<p class="map-response">${toHtml(PACK.title)} — ${PACK.price} навсегда, без подписки.</p>${action(`Открыть за ${PACK.price}`, 'pack', { glyph: 'next' })}`
+      ? `<p class="map-response">${PAID.price} один раз — навсегда, без подписки.</p>${action(`Открыть за ${PAID.price}`, 'pack', { glyph: 'next', attrs: `data-id="${place.id}"` })}`
       : '<p class="map-response">Под замком · скоро поедем</p>';
     return `<h2 id="sheet-title" tabindex="-1">Куда поедем?</h2>
       <div class="map-layout">
@@ -821,7 +829,7 @@
         ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км поездом <span></span> ${mapDuration(place.id)}</p>` : ''}
         ${extra}
       </article>
-      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>${packOpen ? 'Ещё города' : `${toHtml(PACK.title)}, ещё города`}</summary>
+      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>${closedPaid().length ? `${toHtml(closedPaid().map(cityName).join(' и '))}, ещё города` : 'Ещё города'}</summary>
         ${routes.overview(future, selectedCity)}
         <div class="city-list">${future.map(cityChip).join('')}</div>
       </details>`;
@@ -876,7 +884,7 @@
         <label class="setting">${icon('heart')}<span>Детский режим</span><input type="checkbox" id="child-mode" ${child ? 'checked' : ''}></label>
         <label class="setting">${icon('book')}<span>Субтитры</span><input type="checkbox" id="subs-mode" ${subs ? 'checked' : ''}></label>
         <label class="setting">${icon('phone')}<span>Голос питомца</span><input type="checkbox" id="voice-mode" ${voice.enabled ? 'checked' : ''} ${voice.supported ? '' : 'disabled'}></label>
-        ${packOpen ? '' : action(`Города за ${PACK.price}`, 'pack', { kind: 'setting', glyph: 'stamp' })}
+        ${closedPaid().length ? action(`Города по ${PAID.price}`, 'pack', { kind: 'setting', glyph: 'stamp' }) : ''}
         ${checkMode ? action('Счёт для теста', 'metrics', { kind: 'setting', glyph: 'check' }) : ''}
         ${action('В гости', 'share', { kind: 'setting', glyph: 'mail' })}
         ${action('Сбросить путешествие', 'reset', { kind: 'setting danger' })}
@@ -919,70 +927,101 @@
   }
 
   function packSheet() {
-    if (packOpen) return `<h2 id="sheet-title" tabindex="-1">Города открыты</h2><p>${toHtml(PACK.title)} уже ждут на карте.</p>`;
+    const left = closedPaid();
     if (payNote) return `<h2 id="sheet-title" tabindex="-1">${payNote.startsWith('Готово') ? 'Спасибо!' : 'Оплата'}</h2><p>${toHtml(payNote)}</p>
       ${payNote.startsWith('Готово') ? '' : action('Проверить ещё раз', 'pack-check', { glyph: 'check' })}`;
-    return `<h2 id="sheet-title" tabindex="-1">${toHtml(PACK.title)}</h2>
-      <p>${toHtml(pet?.name ?? 'Питомец')} поедет к Троице-Сергиевой лавре и матрёшкам, на Стрелку Волги и к медведю с герба Ярославля.
-        Рассказы, сувениры и две викторины.</p>
-      <p class="map-response">${PACK.price} один раз — навсегда, без подписки. Города появятся на карте сразу после оплаты.</p>
-      <p class="map-response">Поезд идёт по реальному времени: из Тулы до Сергиева Посада ${packRoad('sergiev-posad')}, до Ярославля ${packRoad('yaroslavl')}.</p>
+    if (!left.length) return '<h2 id="sheet-title" tabindex="-1">Города открыты</h2><p>Сергиев Посад и Ярославль уже ждут на карте.</p>';
+    if (!left.includes(payCity)) [payCity] = left;
+    const { trip, road } = PAID.cities[payCity];
+    return `<h2 id="sheet-title" tabindex="-1">${toHtml(cityName(payCity))}</h2>
+      ${left.length > 1 ? `<div class="city-list pack-cities" role="group" aria-label="Какой город открыть">${left.map((id) => `<button type="button" class="city-chip" data-action="pack-city" data-id="${id}" aria-pressed="${id === payCity}">${toHtml(cityName(id))}</button>`).join('')}</div>` : ''}
+      <p>${toHtml(pet?.name ?? 'Питомец')} поедет ${trip}. Рассказы, сувениры и викторина.</p>
+      <p class="map-response">${PAID.price} один раз за этот город — навсегда, без подписки. Он откроется на карте сразу после оплаты.</p>
+      <p class="map-response">Поезд идёт по реальному времени: из Тулы ${road} ${packRoad(payCity)}.</p>
       <label class="pack-label" for="pack-email">Почта для чека</label>
       <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
-      ${action(`Оплатить ${PACK.price}`, 'pack-pay', { glyph: 'next' })}
+      ${action(`Оплатить ${PAID.price}`, 'pack-pay', { glyph: 'next' })}
       <p id="pack-result" role="status"></p>
       <p class="pack-small">Картой или через СБП на странице ЮKassa. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
       <details class="pack-restore"><summary>Уже оплатили на другом телефоне?</summary>
         <label class="pack-label" for="pack-code">Код из чека</label>
-        <input id="pack-code" class="pack-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KOT-XXXX-XXXX" maxlength="20">
+        <input id="pack-code" class="pack-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXX-XXXX-XXXX" maxlength="20">
         ${action('Открыть по коду', 'pack-code', { kind: 'text-button', glyph: 'check' })}
       </details>`;
   }
 
-  function unlockPack() {
-    try { localStorage.setItem(packKey, '1'); } catch { return false; }
-    try { localStorage.removeItem(payKey); } catch { /* не важно */ }
+  function unlockCities(ids) {
+    const next = [...new Set([...ownedCities, ...ids])];
+    try { localStorage.setItem(ownedKey, JSON.stringify(next)); } catch { return false; }
+    ownedCities = next;
+    writeOrders(readOrders().filter(({ city: id }) => !next.includes(id)));
     globalThis.HVMetrika?.goal('pack_unlock');
     return true;
   }
 
+  const readOrders = () => readList(ordersKey).filter((item) => item && paidCity(item.city) && typeof item.order === 'string');
+
+  function writeOrders(list) {
+    try { localStorage.setItem(ordersKey, JSON.stringify(list.slice(-6))); return true; } catch { return false; }
+  }
+
+  function orderId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return [...bytes].map((b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0')).join('');
+  }
+
   async function payApi(path, body) {
-    const response = await fetch(PACK.api + path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const response = await fetch(PAID.api + path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? {}) });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Не получилось связаться с оплатой. Попробуйте ещё раз.');
+    if (!response.ok) throw Object.assign(new Error(data.error || 'Не получилось связаться с оплатой. Попробуйте ещё раз.'), { status: response.status });
     return data;
+  }
+
+  // Что стало с начатой оплатой. Отменённые и неизвестные серверу заказы забываем.
+  async function askOrder(item) {
+    let status;
+    try { ({ status } = await payApi('/city/check', { order: item.order })); } catch (error) {
+      if (error.status !== 404) throw error;
+      status = 'canceled';
+    }
+    if (status === 'canceled' || status === 'refunded') writeOrders(readOrders().filter(({ order }) => order !== item.order));
+    return status;
+  }
+
+  function cityPaid(id) {
+    if (!unlockCities([id])) return false;
+    globalThis.HVMetrika?.goal('pack_payment_confirmed');
+    payNote = `Готово! Открыт город ${cityName(id)}. Он уже на карте.`;
+    openSheet('pack');
+    setTimeout(() => location.reload(), 1500);
+    return true;
   }
 
   // Вернулись из ЮKassa (или открыли приложение позже): спросить сервер, прошла ли оплата.
   async function checkPayment(tries = 1) {
-    let id = '';
-    try { id = localStorage.getItem(payKey) || ''; } catch { return; }
     const back = location.hash === '#paid';
     if (back) history.replaceState(null, '', location.pathname + location.search);
-    if (!id || packOpen) return;
+    const [last] = readOrders().slice(-1);
+    if (!last) return;
     for (let i = 0; i < tries; i += 1) {
-      try {
-        const result = await payApi(`/pay/${encodeURIComponent(id)}/check`);
-        if (result.status === 'succeeded') {
-          if (unlockPack()) {
-            globalThis.HVMetrika?.goal('pack_payment_confirmed');
-            payNote = 'Готово! Сергиев Посад и Ярославль открыты — Пряник уже смотрит на карту.';
-            openSheet('pack');
-            setTimeout(() => location.reload(), 1500);
-          }
-          return;
-        }
-        if (result.status === 'canceled') {
-          try { localStorage.removeItem(payKey); } catch { /* не важно */ }
-          if (back || tries > 1) {
+      for (const item of readOrders().reverse()) {
+        try {
+          const status = await askOrder(item);
+          if (status === 'succeeded') { cityPaid(item.city); return; }
+          if (status === 'canceled' && item.order === last.order && (back || tries > 1)) {
             payNote = '';
+            payCity = item.city;
             openSheet('pack');
             $('#pack-result').textContent = 'Оплата не прошла, деньги не списаны. Можно попробовать ещё раз.';
+            return;
           }
-          return;
-        }
-      } catch { /* сеть: попробуем ещё */ }
+        } catch { /* сеть: попробуем ещё */ }
+      }
+      if (!readOrders().length) return;
       if (i < tries - 1) await new Promise((done) => setTimeout(done, 3000));
     }
     if (back || tries > 1) {
@@ -1017,7 +1056,7 @@
       <p class="finale-route">${towns.map(({ name }) => `Москва — ${toHtml(name)}`).join(', ')}</p>
       <p>Сувениры ${toHtml(done.join(' и '))} лежат в дневнике — рассказы можно пересмотреть.</p>
       ${soon.length ? `<p>Скоро поедем: ${toHtml(soon.join(', '))}.</p>` : ''}
-      ${paid.length ? `<p>Дальше — ${toHtml(PACK.title)} за ${PACK.price}.</p>${action(`Открыть за ${PACK.price}`, 'pack', { glyph: 'next' })}` : ''}
+      ${paid.length ? `<p>Дальше — ${toHtml(paid.join(' и '))}, ${paid.length > 1 ? `по ${PAID.price} за город` : PAID.price}.</p>${action(paid.length > 1 ? 'Выбрать город' : `Открыть за ${PAID.price}`, 'pack', { glyph: 'next' })}` : ''}
       <p>А пока ${toHtml(pet.name)} дома: корми, гладь и заглядывай вечером.</p>
       ${action('Открыть дневник', 'diary', { glyph: 'book' })}
       ${action('Остаться с питомцем', 'close-sheet', { kind: 'text-button' })}`;
@@ -1294,20 +1333,34 @@
       drawSheet();
     },
     metrics: (_, target) => openSheet('metrics', target),
-    pack: (_, target) => {
+    pack: (id, target) => {
       globalThis.HVMetrika?.goal('pack_open');
       payNote = '';
+      payCity = id ?? '';
       openSheet('pack', target);
+    },
+    'pack-city': (id) => {
+      const email = $('#pack-email').value;
+      payCity = id;
+      drawSheet();
+      $('#pack-email').value = email;
+      $(`.pack-cities [data-id="${id}"]`).focus({ preventScroll: true });
     },
     'pack-pay': async (_, target) => {
       const result = $('#pack-result');
+      const id = payCity;
       const email = ($('#pack-email')?.value ?? '').trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { result.textContent = 'Напишите почту — на неё придёт чек.'; return; }
       target.disabled = true;
       result.textContent = 'Открываю оплату…';
       try {
-        const pay = await payApi('/pay', { email, back: location.origin + location.pathname });
-        localStorage.setItem(payKey, pay.id);
+        // Прошлая оплата этого города могла пройти: тогда открываем его, а не берём деньги второй раз.
+        for (const item of readOrders().filter(({ city: place }) => place === id)) {
+          if (await askOrder(item) === 'succeeded' && cityPaid(id)) return;
+        }
+        const order = orderId();
+        if (!writeOrders([...readOrders(), { order, city: id }])) throw new Error('Не получилось сохранить заказ: выключите приватный режим.');
+        const pay = await payApi('/city/pay', { order, email, city: PAID.cities[id].product, price: PAID.amount, back: location.origin + location.pathname });
         globalThis.HVMetrika?.goal('pack_pay');
         location.href = pay.url;
       } catch (error) {
@@ -1320,14 +1373,25 @@
       await checkPayment(3);
       if (target.isConnected) target.disabled = false;
     },
-    'pack-code': async () => {
+    'pack-code': async (_, target) => {
       const result = $('#pack-result');
-      if (!await packCodeOk($('#pack-code')?.value)) {
-        result.textContent = 'Код не подошёл. Проверьте буквы и цифры.';
+      const code = $('#pack-code')?.value ?? '';
+      let ids = [];
+      target.disabled = true;
+      try {
+        if (await packCodeOk(code)) ids = Object.keys(PAID.cities);
+        else {
+          const found = await payApi('/city/restore', { code });
+          if (found.status === 'succeeded') ids = Object.keys(PAID.cities).filter((id) => PAID.cities[id].product === found.city);
+          else throw new Error(found.status === 'pending' ? 'Оплата ещё не подтверждена. Попробуйте через минуту.' : 'Этот платёж отменён или деньги уже вернули.');
+        }
+      } catch (error) {
+        result.textContent = error.message;
+        target.disabled = false;
         return;
       }
-      if (!unlockPack()) { result.textContent = 'Не получилось сохранить: выключите приватный режим.'; return; }
-      result.textContent = 'Готово! Открываю города…';
+      if (!unlockCities(ids)) { result.textContent = 'Не получилось сохранить: выключите приватный режим.'; target.disabled = false; return; }
+      result.textContent = `Готово! Открываю: ${ids.map(cityName).join(' и ')}…`;
       setTimeout(() => location.reload(), 700);
     },
     diary: (_, target) => openSheet('diary', target),

@@ -809,6 +809,8 @@ input:not([type="checkbox"]) {
 .app-version { margin: 14px 0 0; text-align: center; font-size: 12px; opacity: .55; letter-spacing: .02em; }
 
 /* Экран платных городов */
+.pack-cities { margin: 10px 0; gap: 8px; }
+.pack-cities .city-chip { min-height: 44px; padding: 8px 14px; font-size: .9rem; }
 .pack-label { display: block; margin-top: 14px; font-size: .8rem; color: #e4c6a8; }
 .pack-input { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(255, 223, 162, .35);
   background: rgba(0, 0, 0, .25); color: #fff3e0; font: 600 1rem/1.2 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
