@@ -821,7 +821,7 @@
         ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км поездом <span></span> ${mapDuration(place.id)}</p>` : ''}
         ${extra}
       </article>
-      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>Ещё города</summary>
+      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>${packOpen ? 'Ещё города' : `${toHtml(PACK.title)}, ещё города`}</summary>
         ${routes.overview(future, selectedCity)}
         <div class="city-list">${future.map(cityChip).join('')}</div>
       </details>`;
@@ -914,6 +914,10 @@
       <section class="passport">${rows.map(([label, key]) => `<div class="passport-route"><span>${label}</span><small>${counts[key]}</small></div>`).join('')}</section>`;
   }
 
+  function packRoad(toId) {
+    return `около ${Math.round(H.tripMinutesFor('tula', toId, cities) / 60)} ч`;
+  }
+
   function packSheet() {
     if (packOpen) return `<h2 id="sheet-title" tabindex="-1">Города открыты</h2><p>${toHtml(PACK.title)} уже ждут на карте.</p>`;
     if (payNote) return `<h2 id="sheet-title" tabindex="-1">${payNote.startsWith('Готово') ? 'Спасибо!' : 'Оплата'}</h2><p>${toHtml(payNote)}</p>
@@ -921,7 +925,8 @@
     return `<h2 id="sheet-title" tabindex="-1">${toHtml(PACK.title)}</h2>
       <p>${toHtml(pet?.name ?? 'Питомец')} поедет к Троице-Сергиевой лавре и матрёшкам, на Стрелку Волги и к медведю с герба Ярославля.
         Рассказы, сувениры и две викторины.</p>
-      <p class="map-response">${PACK.price} один раз — навсегда, без подписки. Города откроются сразу после оплаты.</p>
+      <p class="map-response">${PACK.price} один раз — навсегда, без подписки. Города появятся на карте сразу после оплаты.</p>
+      <p class="map-response">Поезд идёт по реальному времени: из Тулы до Сергиева Посада ${packRoad('sergiev-posad')}, до Ярославля ${packRoad('yaroslavl')}.</p>
       <label class="pack-label" for="pack-email">Почта для чека</label>
       <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
       ${action(`Оплатить ${PACK.price}`, 'pack-pay', { glyph: 'next' })}

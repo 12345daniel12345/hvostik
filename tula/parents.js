@@ -9,6 +9,7 @@ for (const link of document.querySelectorAll('[data-play]')) {
     if (attribution.has(key)) game.searchParams.set(key, attribution.get(key));
   }
   link.href = game.href;
+  link.addEventListener('click', () => window.HVMetrika?.goal('tula_play_click'));
 }
 if (location.hostname === 'hvostikplay.ru') window.HVMetrika?.init();
 

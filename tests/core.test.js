@@ -354,7 +354,7 @@ test('свой домен задан для GitHub Pages, корень ведё�
   const root = path.join(__dirname, '..');
   assert.equal(fs.readFileSync(path.join(root, 'CNAME'), 'utf8').trim(), 'hvostikplay.ru');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.ok(index.includes('content="0; url=https://hvostikplay.ru/app/"'));
+  assert.ok(index.includes('src="home.js"') && index.includes('url=https://hvostikplay.ru/tula/?utm_source=domain'));
 });
 
 test('старый адрес ведёт на новый с параметрами, новый и локальный не переадресуются', () => {
