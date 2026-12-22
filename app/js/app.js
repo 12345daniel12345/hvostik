@@ -942,7 +942,7 @@
       <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
       ${action(`Оплатить ${PAID.price}`, 'pack-pay', { glyph: 'next' })}
       <p id="pack-result" role="status"></p>
-      <p class="pack-small">Картой или через СБП на странице ЮKassa. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
+      <p class="pack-small">Банковской картой, через SberPay или ЮMoney на странице ЮKassa. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
       <details class="pack-restore"><summary>Уже оплатили на другом телефоне?</summary>
         <label class="pack-label" for="pack-code">Код из чека</label>
         <input id="pack-code" class="pack-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXX-XXXX-XXXX" maxlength="20">
