@@ -8,6 +8,7 @@
   const SPECIES = ['cat', 'dog'];
   const HOME_CITY_ID = 'moscow';
   const MIN_TRIP_MINUTES = 30;
+  const QUICK_TRIP_MINUTES = 1; // первая поездка в купленный город: без ожидания, на длину ролика
   const MAX_TRIP_MINUTES = 480;
   const NAP_MINUTES = 20;
   const NIGHT = { from: 22, to: 7 };
@@ -237,12 +238,12 @@
   }
 
   // reason: trip | closed | here | nap | hungry | tired
-  function canTravel(pet, toId, cities, now = Date.now()) {
+  function canTravel(pet, toId, cities, now = Date.now(), quick = false) {
     let reason = '';
     if (pet.trip) reason = 'trip';
     else if (!isOpen(cities, toId)) reason = 'closed';
     else if (toId === pet.location) reason = 'here';
-    else if (pet.firstTripDone) {
+    else if (pet.firstTripDone && !quick) {
       if (pet.napUntil && pet.napUntil > now) reason = 'nap';
       else if (pet.satiety < LIMIT.travelSatiety) reason = 'hungry';
       else if (pet.energy < LIMIT.travelEnergy) reason = 'tired';
@@ -250,18 +251,18 @@
     return { ok: !reason, reason };
   }
 
-  // Поездка всегда идёт реальное время пути (владелец 05.12): и первая тоже, без демо-ускорения.
+  // Поездка идёт реальное время пути (владелец 05.12). Исключение quick — первая поездка в город, за который заплатили.
   // Ускорение для проверок — только кнопкой в check-режиме приложения.
-  function startTrip(pet, toId, cities, now) {
-    const check = canTravel(pet, toId, cities, now);
+  function startTrip(pet, toId, cities, now, quick = false) {
+    const check = canTravel(pet, toId, cities, now, quick);
     if (!check.ok) throw new Error('Нельзя выехать: ' + check.reason);
     const km = routeKm(pet.location, toId, cities);
     const first = !pet.firstTripDone;
-    const duration = tripMinutesFor(pet.location, toId, cities) * MINUTE;
+    const duration = (quick ? QUICK_TRIP_MINUTES : tripMinutesFor(pet.location, toId, cities)) * MINUTE;
     return copy(pet, {
       introSeen: true, arrival: null, scene: null, napUntil: null,
       mood: clamp(pet.mood + 5, FLOOR.mood, 100),
-      trip: { from: pet.location, to: toId, startedAt: now, arriveAt: now + duration, km, kind: first ? 'first' : 'road', noteSeen: false, departureSeen: false },
+      trip: { from: pet.location, to: toId, startedAt: now, arriveAt: now + duration, km, kind: first ? 'first' : 'road', noteSeen: quick, departureSeen: false },
     });
   }
 

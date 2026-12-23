@@ -29,6 +29,8 @@
   let ownedCities = readList(ownedKey).filter(paidCity);
   try { if (localStorage.getItem(packKey) === '1') ownedCities = Object.keys(PAID.cities); } catch { /* приватный режим */ }
   window.HV_CITIES.forEach((place) => { if (ownedCities.includes(place.id)) place.доступно = true; });
+  // Купленный город, где ещё не были: первая поездка начинается сразу.
+  const quickTrip = (id) => paidCity(id) && ownedCities.includes(id) && !pet.visited.includes(id);
   const closedPaid = () => Object.keys(PAID.cities).filter((id) => !ownedCities.includes(id));
   const home = { id: H.HOME_CITY_ID, name: 'Москва', tagline: 'Возвращение домой', coordinates: window.HVMap.home };
   const cities = [home, ...window.HV_CITIES];
@@ -768,7 +770,7 @@
     paintRings();
     const main = $('#main-action');
     if (main && main.firstElementChild.dataset.action !== freeActionId(now)) main.innerHTML = freeAction(now);
-    if (sheet === 'map' && H.canTravel(pet, selectedCity, cities, now).reason !== sheetTravelReason) drawSheet();
+    if (sheet === 'map' && H.canTravel(pet, selectedCity, cities, now, quickTrip(selectedCity)).reason !== sheetTravelReason) drawSheet();
     if (absence > 30 * 60000) greet();
     else if (!changed && (mode === 'free' || mode === 'sleep') && lastFeeling !== H.feeling(pet, now)) say(feeling(now));
   }
@@ -802,7 +804,7 @@
   function mapSheet() {
     const place = city(selectedCity);
     const future = cities.filter(({ id }) => !H.isOpen(cities, id));
-    const check = H.canTravel(pet, place.id, cities, Date.now());
+    const check = H.canTravel(pet, place.id, cities, Date.now(), quickTrip(place.id));
     sheetTravelReason = check.reason;
     const km = H.routeKm(pet.location, place.id, cities);
     const reason = { hungry: 'need-food', tired: 'tired', nap: 'nap' }[check.reason];
@@ -826,10 +828,10 @@
       </div>
       <article class="city-card">
         <div><h3>${toHtml(place.name)}</h3><p>${toHtml(place.tagline)}</p></div>
-        ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км поездом <span></span> ${mapDuration(place.id)}</p>` : ''}
+        ${H.isOpen(cities, place.id) && pet.location !== place.id ? `<p class="city-time">≈ ${km} км поездом <span></span> ${quickTrip(place.id) ? 'первая поездка без ожидания' : mapDuration(place.id)}</p>` : ''}
         ${extra}
       </article>
-      <details class="future-cities" ${check.reason === 'closed' ? 'open' : ''}><summary>${closedPaid().length ? `${toHtml(closedPaid().map(cityName).join(' и '))}, ещё города` : 'Ещё города'}</summary>
+      <details class="future-cities" ${check.reason === 'closed' || pet.firstTripDone && closedPaid().length ? 'open' : ''}><summary>${closedPaid().length ? `${toHtml(closedPaid().map(cityName).join(' и '))}, ещё города` : 'Ещё города'}</summary>
         ${routes.overview(future, selectedCity)}
         <div class="city-list">${future.map(cityChip).join('')}</div>
       </details>`;
@@ -937,7 +939,7 @@
       ${left.length > 1 ? `<div class="city-list pack-cities" role="group" aria-label="Какой город открыть">${left.map((id) => `<button type="button" class="city-chip" data-action="pack-city" data-id="${id}" aria-pressed="${id === payCity}">${toHtml(cityName(id))}</button>`).join('')}</div>` : ''}
       <p>${toHtml(pet?.name ?? 'Питомец')} поедет ${trip}. Рассказы, сувениры и викторина.</p>
       <p class="map-response">${PAID.price} один раз за этот город — навсегда, без подписки. Он откроется на карте сразу после оплаты.</p>
-      <p class="map-response">Поезд идёт по реальному времени: из Тулы ${road} ${packRoad(payCity)}.</p>
+      <p class="map-response">${pet?.trip ? 'Первая поездка — без ожидания, как только закончится нынешняя.' : 'Первая поездка начнётся сразу, без ожидания.'} Потом поезд идёт по реальному времени: из Тулы ${road} ${packRoad(payCity)}.</p>
       <label class="pack-label" for="pack-email">Почта для чека</label>
       <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
       ${action(`Оплатить ${PAID.price}`, 'pack-pay', { glyph: 'next' })}
@@ -1062,6 +1064,24 @@
       ${action('Остаться с питомцем', 'close-sheet', { kind: 'text-button' })}`;
   }
 
+  const tulaLeft = () => (story.activities.tula ?? []).some((item) => !pet.seen.includes(item.id));
+  function offerNext() {
+    if (pet.nextSeen || pet.trip || pet.location !== 'tula' || !closedPaid().length) return false;
+    save({ ...pet, nextSeen: true });
+    openSheet('next');
+    return true;
+  }
+
+  // Сразу после первого рассказа: ребёнку — куда дальше, взрослому — вход к платным городам. Один раз.
+  function nextSheet() {
+    return `<h2 id="sheet-title" tabindex="-1">Куда дальше?</h2>
+      ${tulaLeft() ? `<p>Сувенир уже в дневнике. ${toHtml(pet.name)} ещё не всё посмотрел в Туле.</p>` : '<p>Сувениры из Тулы уже в дневнике.</p>'}
+      ${action(tulaLeft() ? 'Гулять по Туле' : 'Остаться в Туле', 'close-sheet', { glyph: 'pin' })}
+      <p>А потом можно к матрёшкам в Сергиев Посад и к медведю с герба Ярославля.</p>
+      ${action('Другие города · для взрослых', 'pack', { kind: 'setting', glyph: 'map' })}
+      ${action('Открыть дневник', 'diary', { kind: 'setting', glyph: 'book' })}`;
+  }
+
   function maybeFinale() {
     if (!routeComplete() || pet.finaleSeen || dialog.open || mode !== 'free' && mode !== 'sleep') return;
     save({ ...pet, finaleSeen: true });
@@ -1079,7 +1099,7 @@
   function drawSheet() {
     dialog.dataset.view = sheet;
     content.innerHTML = ({
-      map: mapSheet, feed: feedSheet, diary: diarySheet, menu: menuSheet, finale: finaleSheet,
+      map: mapSheet, feed: feedSheet, diary: diarySheet, menu: menuSheet, finale: finaleSheet, next: nextSheet,
       quiz: quizSheet, metrics: metricsSheet, pack: packSheet,
       route: () => routes.render(pet.trip.from, pet.trip.to, cities, pet.trip, H.stopTimes(pet.trip, cities)),
       share: () => `<h2 id="sheet-title" tabindex="-1">В гости</h2><p class="share-caption">${toHtml(pet.name)} · ${toHtml(cityName(pet.location))}</p>
@@ -1093,7 +1113,10 @@
   }
 
   function openSheet(view, opener = document.activeElement) {
-    if (view === 'map') selectedCity = openCities.find(({ id }) => id !== pet.location).id;
+    if (view === 'map') { // сначала — только что купленный город
+      const others = openCities.filter(({ id }) => id !== pet.location);
+      selectedCity = (others.find(({ id }) => quickTrip(id)) ?? others[0]).id;
+    }
     if (view === 'quiz') quizFeedback = '';
     if (!dialog.open) focusBack = opener;
     sheet = view;
@@ -1143,13 +1166,14 @@
   function depart() {
     const now = Date.now();
     save(H.tick(pet, now));
-    if (!H.canTravel(pet, selectedCity, cities, now).ok) {
+    const quick = quickTrip(selectedCity);
+    if (!H.canTravel(pet, selectedCity, cities, now, quick).ok) {
       drawSheet();
       return;
     }
     filmDone = false;
     homecoming = null;
-    save(H.startTrip(pet, selectedCity, cities, now));
+    save(H.startTrip(pet, selectedCity, cities, now, quick));
     globalThis.HVMetrika?.goal('depart');
     closeSheet(false);
     transition({ speak: false });
@@ -1260,7 +1284,7 @@
       replay = null;
       transition();
       if (mode === 'call') ringPhone();
-      else openSheet('diary');
+      else if (!offerNext()) openSheet('diary');
       return;
     }
     save(H.closeScene(pet));
@@ -1271,6 +1295,7 @@
     lastFeeling = H.feeling(pet, Date.now());
     media.react(art, 'joy');
     say(phrase('after'));
+    offerNext();
   }
 
   function replayStory(id) {
