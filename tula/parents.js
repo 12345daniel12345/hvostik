@@ -22,7 +22,7 @@ for (const link of document.querySelectorAll('[data-store]')) {
 // the current player's progress or a click identifier into the invitation.
 const invitation = {
   title: 'В Тулу с котом Пряником — Хвостик',
-  text: 'Загляните с Пряником в музей самоваров и послушайте его рассказ. Первая поездка бесплатна, 6+.',
+  text: 'Загляните с Пряником в музей самоваров, а вечером почитайте ему сказку. Первая поездка бесплатна, 6+.',
   url: 'https://hvostikplay.ru/tula/?utm_source=parent_share&utm_medium=referral&utm_campaign=tula_first_families&utm_content=museum_story',
 };
 const share = document.getElementById('share');

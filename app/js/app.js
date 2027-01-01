@@ -940,11 +940,9 @@
       <p>${toHtml(pet?.name ?? 'Питомец')} поедет ${trip}. Рассказы, сувениры и викторина.</p>
       <p class="map-response">${PAID.price} один раз за этот город — навсегда, без подписки. Он откроется на карте сразу после оплаты.</p>
       <p class="map-response">${pet?.trip ? 'Первая поездка — без ожидания, как только закончится нынешняя.' : 'Первая поездка начнётся сразу, без ожидания.'} Потом поезд идёт по реальному времени: из Тулы ${road} ${packRoad(payCity)}.</p>
-      <label class="pack-label" for="pack-email">Почта для чека</label>
-      <input id="pack-email" class="pack-input" type="email" autocomplete="email" inputmode="email" placeholder="mama@mail.ru" maxlength="120">
-      ${action(`Оплатить ${PAID.price}`, 'pack-pay', { glyph: 'next' })}
+      <a class="primary" style="text-decoration:none" href="./#goroda"><span>Открыть в новой игре</span></a>
       <p id="pack-result" role="status"></p>
-      <p class="pack-small">Банковской картой, через SberPay или ЮMoney на странице ЮKassa. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
+      <p class="pack-small">Города теперь открываются в новой игре с Пряником. Купленное там появится и здесь. <a href="oferta.html" target="_blank" rel="noopener">Условия покупки</a></p>
       <details class="pack-restore"><summary>Уже оплатили на другом телефоне?</summary>
         <label class="pack-label" for="pack-code">Код из чека</label>
         <input id="pack-code" class="pack-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXX-XXXX-XXXX" maxlength="20">
@@ -1365,10 +1363,8 @@
       openSheet('pack', target);
     },
     'pack-city': (id) => {
-      const email = $('#pack-email').value;
-      payCity = id;
+            payCity = id;
       drawSheet();
-      $('#pack-email').value = email;
       $(`.pack-cities [data-id="${id}"]`).focus({ preventScroll: true });
     },
     'pack-pay': async (_, target) => {

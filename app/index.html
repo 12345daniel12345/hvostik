@@ -1,65 +1,180 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-edition="cities">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#171310">
-  <meta name="robots" content="noindex,nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: https://mc.yandex.ru; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: https://mc.yandex.ru; media-src 'self' file:; connect-src https://mc.yandex.ru https://time-ticket.ru http://127.0.0.1:18991; frame-src https://mc.yandex.ru; manifest-src 'self' file:; base-uri 'none'; form-action 'none'">
-  <title>Хвостик — путешествия и истории кота Пряника</title>
-  <meta name="description" content="Путешествуйте по городам с котом Пряником и слушайте его рассказы. Семейная игра 6+ в браузере. Первое приключение в Туле бесплатно.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Хвостик — в путешествие с котом Пряником">
-  <meta property="og:description" content="Кот Пряник ездит по городам России и рассказывает, что увидел. Начните с бесплатного приключения в Туле. Семейная игра 6+.">
-  <meta property="og:url" content="https://hvostikplay.ru/app/">
-  <meta property="og:image" content="https://hvostikplay.ru/app/img/scenes/tula-samovar-cat-winter-portrait.webp">
-  <meta property="og:image:alt" content="Кот Пряник рядом с большим тульским самоваром">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/apple-180.png">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Хвостик">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=1.5-city1">
-  <link rel="stylesheet" href="css/pet.css?v=1.5">
-  <script defer src="js/load-guard.js?v=1.5"></script>
-  <script defer src="js/redirect.js?v=1.5"></script>
-  <script defer src="../data/cities.js?v=1.5"></script>
-  <script defer src="../data/story.js?v=1.5-tula1"></script>
-  <script defer src="js/core.js?v=1.5-sale1"></script>
-  <script defer src="js/live-cat.js?v=1.5"></script>
-  <script defer src="js/pet-anim.js?v=1.5"></script>
-  <script defer src="js/map.js?v=1.5"></script>
-  <script defer src="js/map-terrain.js?v=1.5"></script>
-  <script defer src="js/route-map.js?v=1.5"></script>
-  <script defer src="js/voice-files.js?v=1.5"></script>
-  <script defer src="js/voice.js?v=1.5"></script>
-  <script defer src="js/ambience.js?v=1.5"></script>
-  <script defer src="js/quiz.js?v=1.5"></script>
-  <script defer src="js/metrics.js?v=1.5"></script>
-  <script defer src="js/metrika.js?v=1.5"></script>
-  <script defer src="js/pack-codes.js?v=1.5"></script>
-  <script defer src="js/app.js?v=1.5-sale1"></script>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://mc.yandex.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://mc.yandex.ru; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://mc.yandex.ru https://time-ticket.ru http://127.0.0.1:18991; frame-src https://mc.yandex.ru; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>Хвостик — путешествия и истории кота Пряника</title>
+<meta name="description" content="Путешествуйте по городам с котом Пряником и слушайте его рассказы. Семейная игра 6+ в браузере. Первое приключение в Туле бесплатно.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Хвостик — в путешествие с котом Пряником">
+<meta property="og:description" content="Кот Пряник ездит по городам России и рассказывает, что увидел. Начните с бесплатного приключения в Туле. Семейная игра 6+.">
+<meta property="og:url" content="https://hvostikplay.ru/app/">
+<meta property="og:image" content="https://hvostikplay.ru/app/img/scenes/tula-samovar-cat-winter-portrait.webp">
+<meta property="og:image:alt" content="Кот Пряник рядом с большим тульским самоваром">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Хвостик">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/redirect.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#332d22">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#3d352a;color:#fff9ea;font:15px/1.3 'Segoe UI',system-ui,sans-serif;overscroll-behavior:none;height:100vh;height:100dvh;overflow:hidden;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+#haze{position:fixed;inset:-8%;background-position:center 64%;background-size:cover;filter:blur(34px) saturate(.71) brightness(.58);pointer-events:none}
+main{position:relative;isolation:isolate;overflow:hidden;width:min(100vw,72vh);width:min(100vw,72dvh);height:100%;box-shadow:0 0 75px #1f150740;background:#a18b69}
+#scene{position:absolute;inset:0;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+header,footer{position:absolute;left:0;right:0;display:flex;align-items:center;pointer-events:none}
+header{padding:calc(17px + env(safe-area-inset-top)) clamp(15px,4.7vw,24px) 52px;background:linear-gradient(#211b116b,transparent);gap:9px}
+h1{display:flex;align-items:center;gap:9px;flex:1;font:500 29px/1 Georgia,serif;letter-spacing:-.8px;text-shadow:0 1px 14px #30201191;margin:0}
+h1 svg{width:26px;height:27px;stroke-width:1.8}
+button{pointer-events:auto;color:inherit;font:inherit;font-weight:500;touch-action:manipulation;cursor:pointer;border:0;-webkit-tap-highlight-color:transparent;transition:.2s transform;outline-offset:3px}
+button:active{transform:scale(.95)}
+button:focus-visible{outline:3px solid #f3c475}
+button:hover{background:#fff4d933}
+header button{background:#29291d66;border-radius:50%;width:42px;height:42px;backdrop-filter:blur(17px);border:1px solid #fff8da44;display:grid;place-items:center}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+header button svg{width:21px;height:21px}
+[aria-pressed=true] .off,[aria-pressed=false] .on{display:none}
+footer{flex-direction:column;gap:10px;bottom:0;padding:45px 12px calc(15px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#311c0d5c)}
+#note{font-size:14px;color:#fffced;font-weight:500;letter-spacing:.01em;background:#31291ecc;border-radius:24px;padding:8px 15px;backdrop-filter:blur(16px);min-height:34px;transition:opacity .36s;max-width:100%;text-align:center}
+#note:empty{opacity:0;visibility:hidden}
+#loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:15px 16px calc(158px + env(safe-area-inset-bottom));background:linear-gradient(transparent 42%,#2619109c),#4b513c url('art/hello.webp') center 43% / cover no-repeat;color:#fff9ee;text-align:center;z-index:3;transition:opacity .32s}
+#loading span{padding:9px 16px;border-radius:22px;background:#241c16b5;font-size:15px;font-weight:500;max-width:100%}
+#loading svg{width:32px;height:32px;animation:breathe 1.8s infinite alternate}
+.room-opening header{visibility:hidden}
+@media(min-aspect-ratio:4/5){
+ #loading{background:radial-gradient(ellipse at 50% 30%,#b08a69,#624735 66%,#413322)}
+ #loading::before{content:'';position:absolute;inset:0;margin:auto;width:76vh;max-width:100%;background:linear-gradient(transparent 49%,#2619107d),url('art/hello.webp') center 38% / cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+ #loading>*{position:relative}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #loading{padding:10px 34% 16px 6%}
+ #loading::before{left:6%;right:34%;width:86vh;max-width:70%}
+ #loading svg{display:none}
+}
+@media(orientation:portrait) and (max-height:680px){#loading{padding-bottom:calc(126px + env(safe-area-inset-bottom))}}
+@keyframes breathe{to{opacity:.46;transform:scale(.9)}}
+@media(max-height:680px){header{padding-top:10px}footer{padding-bottom:7px;gap:5px}#note{font-size:13px;padding:6px 12px;min-height:27px}}
+@media(max-height:480px) and (orientation:landscape){main{width:100%;max-width:1024px;background:transparent;box-shadow:none}#scene{width:78vh;margin:auto}header{top:0;right:auto;flex-direction:column;padding:12px;background:transparent}footer{inset:0 0 0 auto;width:100px;justify-content:center;padding:5px;background:transparent}h1{display:none}#note{position:fixed;bottom:6px;left:50%;transform:translateX(-50%);white-space:nowrap}}
+main{width:100vw;max-width:none}
+#scene{width:100%;cursor:grab}
+#scene:active{cursor:grabbing}
+header{padding-top:calc(14px + env(safe-area-inset-top))}
+h1{font-size:clamp(24px,4vh,34px);gap:6px}
+#orbit{font-size:15px;letter-spacing:.01em;width:auto;padding:0 13px;display:flex;gap:6px;border-radius:24px}
+#orbit[aria-pressed=true]{background:#534e37ba}
+#orbit svg{width:23px}
+#note{background:#31291eab;transition:none;position:fixed;top:calc(72px + env(safe-area-inset-top));font-weight:400;font-size:13px}
+#home{display:none}
+#home.visible{display:grid}
+@media(max-width:420px){header{padding-left:12px;padding-right:12px;gap:5px}header button{width:37px;height:37px}#orbit{padding:0 10px;gap:3px}h1 svg{display:none}}
+@media(max-width:351px){#orbit svg{display:none}}
+@media(orientation:landscape) and (max-height:480px){header{left:6px;right:auto;top:10px;gap:5px}footer{right:5px}#orbit{padding:0;width:50px;justify-content:center}#orbit svg{display:none}#note{bottom:auto;top:7px;max-width:60%;white-space:normal}}
+#stats{position:absolute;top:117px;left:14px;font:12px 'Segoe UI',sans-serif;border-radius:8px;padding:5px 8px;background:#241d17ba;color:#fff8ee;pointer-events:none}
+[hidden]{display:none!important}
+#morning{border-radius:22px;background:#fffaed;color:#3d503b;box-shadow:0 3px 18px #30231146;padding:10px 17px;min-height:42px}
+#toy-finder{position:absolute;background:transparent;pointer-events:none;border-radius:50%;width:52px;height:52px;transform:translate(-50%,-50%);z-index:1}
+#toy-finder:focus-visible{background:#fff9e338}
+#meal-menu,#toy-menu{inset:auto 0 0;width:min(calc(100% - 24px),420px);max-height:calc(100dvh - 20px);margin:0 auto calc(14px + env(safe-area-inset-bottom));padding:18px 18px 16px;border:1px solid #faf4e6;color:#364631;background:#fff9eb;border-radius:26px;box-shadow:0 16px 64px #201c1596}
+#meal-menu::backdrop,#toy-menu::backdrop{background:#25231d40}
+#room-alternative{border-radius:20px;padding:10px 17px;min-height:44px;background:#fff9e8;color:#34432f;font-size:15px}
+#meal-menu h2,#toy-menu h2{font:500 25px/1.1 Georgia,serif;margin:0 40px 14px 2px}
+#close-meal{position:absolute;right:12px;top:10px;background:#eae7d6;border-radius:50%;width:38px;height:38px;font-size:23px}
+.dishes{display:grid;gap:9px;grid-template-columns:1fr 1fr}
+.dishes button{display:flex;gap:9px;align-items:center;justify-content:center;min-height:54px;border:1px solid #a8b394;background:#e5ecd9;border-radius:17px;padding:8px 5px}
+.dishes button:last-child{background:#f0e6d3;border-color:#cab89b}
+.dishes button:hover{filter:brightness(.96)}
+.dishes svg{width:24px;flex:0 0 24px}
+footer{bottom:0;gap:7px;padding:24px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#311c0d4a)}
+@media(max-height:720px){
+ footer{padding-bottom:calc(5px + env(safe-area-inset-bottom));gap:4px}
+}
+@media(max-width:344px){
+ footer{padding-left:9px;padding-right:9px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ footer{left:auto;top:0;bottom:0;right:calc(6px + env(safe-area-inset-right));width:29vw;max-width:178px;min-width:135px;justify-content:center;background:none;padding:3px}
+ #note{top:8px;bottom:auto;left:50%;transform:translateX(-50%);max-width:54%;white-space:normal}
+ header{left:calc(6px + env(safe-area-inset-left));right:auto;top:6px;flex-direction:column;gap:5px;padding:6px;background:transparent}
+ h1{display:none}
+ #orbit{padding:0;width:49px;justify-content:center}
+ #orbit svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){#loading svg{animation:none}button,#loading{transition:none}}
+</style>
+<link rel="stylesheet" href="city-pass.css?v=20-1">
+<link rel="stylesheet" href="reading/reading.css?v=20-1">
+<link rel="stylesheet" href="day/day.css?v=20-1">
+<link rel="stylesheet" href="web/sait.css?v=20-1">
 </head>
 <body>
-  <div class="shell">
-    <p id="storage-notice" class="notice" role="status" hidden>Сохранение недоступно: данные пропадут при закрытии</p>
-    <main id="screen" aria-label="Хвостик">
-      <div id="scene-art" aria-hidden="true"></div>
-      <div id="scene-effects" aria-hidden="true"></div>
-      <button id="scene-touch" type="button" hidden></button>
-      <div id="scene-controls"></div>
-      <aside id="road-note" aria-label="Весточка с дороги" hidden></aside>
-      <div id="announcer" class="sr-only" role="status"></div>
-    </main>
-    <dialog id="sheet" aria-labelledby="sheet-title">
-      <header class="sheet-top">
-        <span class="sheet-grip" aria-hidden="true"></span>
-        <button type="button" class="round sheet-close" data-action="close-sheet" aria-label="Закрыть окно">×</button>
-      </header>
-      <div id="sheet-content" class="sheet-content"></div>
-    </dialog>
-  </div>
+
+<svg hidden style="position:absolute;width:0;height:0"><defs>
+<symbol id="cat" viewBox="0 0 32 32"><path d="M4 14 4 4Q4 2 6 3L13 8Q16 7 19 8L26 3Q28 2 28 4L28 14C32 24 25 28 16 28S0 24 4 14Z"/><path d="M8 17q2 3 4 0m8 0q2 3 4 0m-9 4 1 1 1-1"/></symbol>
+</defs></svg>
+<main class="room-opening">
+<div id="scene" data-room-script="room/main.js" aria-label="Комната Пряника. Можно трогать предметы, перетаскивать рыбку и гладить кота при встрече."></div>
+<div id="stats" hidden></div>
+<button id="toy-finder" aria-label="Приподнять край пледа" hidden></button>
+<header><h1><svg><use href="#cat"/></svg>Пряник</h1>
+<button id="orbit" aria-label="Круговой обзор" aria-pressed="false" title="Круговой обзор"><svg viewBox="0 0 26 25"><path d="M13 19C6 19 1 16 1 12s5-7 12-7 12 3 12 7q0 3-5 5"/><path d="m10 15 4 4-4 4"/></svg>360°</button>
+<button id="home" title="Вернуть камеру" aria-label="Вернуть камеру"><svg viewBox="0 0 24 24"><path d="m3 10 9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4q-1 0-1-1Z"/></svg></button>
+<button id="sound" aria-pressed="true" aria-label="Звук" title="Звук"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="pause" aria-pressed="false" aria-label="Пауза" title="Пауза"><svg viewBox="0 0 24 24"><path class="on" d="m7 4 12 8-12 8Z" fill="currentColor"/><path class="off" d="M8 5v14m8-14v14" stroke-width="3.2"/></svg></button>
+</header>
+<footer>
+<div id="note" role="status"></div>
+<button id="morning" hidden>На следующее утро</button>
+<dialog id="toy-menu" aria-labelledby="toy-title">
+<h2 id="toy-title">С чем поиграем?</h2>
+<div class="dishes">
+<button type="button" value="fish">Рыбка</button>
+<button type="button" value="mouse">Мышка</button>
+</div>
+</dialog>
+<noscript><p>Для игры включите JavaScript.</p></noscript>
+
+</footer>
+<script src="day/hour.js?v=20-1"></script>
+<!-- Три дела. Настоящие снимки вместо значков: решение владельца и GPT 26.12.2026. -->
+<nav id="cards" class="away" aria-label="Чем займёмся с Пряником" hidden>
+<button type="button" data-go="care"><img src="day/snimki/zabota.webp" alt="" draggable="false"><span>Заботиться</span></button>
+<button type="button" data-go="trip"><img src="day/snimki/doroga.webp" alt="" draggable="false"><span>Поехать</span></button>
+<button type="button" data-go="read"><img src="day/snimki/kniga.webp" alt="" draggable="false"><span>Читать</span></button>
+</nav>
+<div hidden><button id="call" type="button"><span></span></button><button data-action="food" type="button"></button><button data-action="fish" type="button"></button></div>
+<dialog id="meal-menu" aria-labelledby="meal-title">
+<h2 id="meal-title">Чем угостить Пряника?</h2>
+<button id="close-meal" aria-label="Закрыть меню" type="button">×</button>
+<div class="dishes">
+<button data-dish="chicken" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h20l-3 7H5zM6 9l2-2 3 1 3-3 4 4"/></svg>Курица</button>
+<button data-dish="turkey" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h20l-3 7H5zM6 9l2-3 4 3 3-4 3 4"/></svg>Индейка</button>
+</div>
+</dialog>
+<div id="loading" role="status"><svg aria-hidden="true"><use href="#cat"/></svg><span>Открываем дверь…</span></div>
+</main>
+<div hidden><img id="front" data-texture="room/front.jpg" alt=""><img id="side" data-texture="room/side.jpg" alt=""><img id="fur" data-texture="room/fur.jpg" alt=""><img id="neck" data-texture="room/neck.jpg" alt=""><img id="back" data-texture="room/back.jpg" alt=""><img id="knit" data-texture="room/knit.jpg" alt=""><img id="boards" data-texture="room/boards.jpg" alt=""><img id="boardsN" data-texture="room/boardsN.jpg" alt=""><img id="oak" data-texture="room/oak.jpg" alt=""><img id="oakN" data-texture="room/oakN.jpg" alt=""><img id="plaster" data-texture="room/plaster.jpg" alt=""><img id="plasterN" data-texture="room/plasterN.jpg" alt=""><img id="linen" data-texture="room/linen.jpg" alt=""><img id="linenN" data-texture="room/linenN.jpg" alt=""><img id="fleece" data-texture="room/fleece.jpg" alt=""><img id="fleeceN" data-texture="room/fleeceN.jpg" alt=""><img id="robin" data-texture="room/robin.webp" alt=""><img id="garden" data-texture="room/garden.webp" alt=""><img id="memory" data-texture="room/memory.webp" alt=""><img id="oakBake" data-texture="room/oakBake.webp" alt=""><audio id="purr" preload="none" loop src="media/purr.mp3"></audio><audio id="mew" preload="none" src="media/mew.mp3"></audio></div>
+<script src="web/zagruzka.js?v=20-1"></script>
+<script src="js/metrika.js"></script><script src="js/pack-codes.js"></script>
+<script src="terms.js?v=20-1"></script><script src="web/kassa.js?v=20-1"></script><script src="city-pass.js?v=20-1"></script>
+<script src="life.js?v=20-1"></script>
+<script src="care/care.js?v=20-1"></script>
+<script src="room-care.js?v=20-1"></script>
+<script src="room-launch.js?v=20-1"></script>
+<script src="reading/reading.js?v=20-1"></script>
+<script src="day/vagon.js?v=20-1"></script>
+<script src="day/kit.js?v=20-1"></script>
+<script src="day/skazki.js?v=20-1"></script>
+<script src="day/goroda.js?v=20-1"></script>
+<script src="day/day.js?v=20-1"></script>
+<script src="web/nazad.js?v=20-1"></script><script src="web/schet.js?v=20-1"></script>
+<script>window.HVReady=!!(window.HvDay&&window.HvPass&&window.HvWeb&&window.PryanikReading)</script>
+<script src="js/load-guard.js"></script>
 </body>
 </html>
