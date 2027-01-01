@@ -1,0 +1,89 @@
+/* «Почитай Прянику»: окно чтения у книги. Кот остаётся виден над окном. */
+/* Кот под пледом — верх экрана, страница — низ. Раскладка GPT, полоса кадра — режиссёр, 23.12.2026. */
+#read-scene{position:fixed;top:0;left:0;right:0;bottom:0;z-index:12;overflow:hidden;background:#6e4b30;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+main.reading #read-scene{opacity:1;visibility:visible;transition:opacity .45s ease}
+#read-scene img{position:absolute;left:50%;top:0;width:100vw;max-width:460px;transform:translate(-50%,0);-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent);opacity:0;transition:opacity .4s ease}
+#read-scene video{position:absolute;left:50%;top:0;width:100vw;max-width:460px;transform:translate(-50%,0);opacity:0;transition:opacity .5s ease}
+#read-scene video[data-film=nod],#read-scene video[data-film=tail]{transition-duration:.35s}
+#read-scene img.on,#read-scene video.on{opacity:1}
+#read-scene video.top{z-index:1}
+/* Низ ролика уходит в цвет фона, как у кадров. */
+#read-scene{--w:100vw}
+#read-scene::after{content:'';z-index:2;position:absolute;left:0;right:0;top:calc(var(--w)*1.3867);height:calc(var(--w)*.392);background:linear-gradient(rgba(110,75,48,0),#6e4b30 96%)}
+@media(min-width:460px){#read-scene{--w:460px}}
+#read-sheet{position:fixed;top:auto;left:0;right:0;bottom:0;margin:0 auto calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:460px;max-height:62vh;max-height:62dvh;padding:15px 18px 12px;border:1px solid #fffdf6;border-radius:26px;background:#fff9eb;color:#294233;box-shadow:0 16px 64px #201c1596;overscroll-behavior:contain;flex-direction:column}
+#read-sheet[open]{display:flex}
+#read-sheet::backdrop{background:transparent}
+.read-close{position:absolute;right:11px;top:10px;background:#eae7d6;border-radius:50%;width:44px;height:44px;font-size:25px;line-height:1;color:#294233}
+.read-kicker{margin:2px 48px 2px 2px;font-size:13px;color:#706956;letter-spacing:.01em}
+#read-title{font:500 24px/1.13 Georgia,serif;letter-spacing:-.3px;margin:0 48px 10px 2px}
+.read-text{flex:1 1 auto;min-height:0;overflow:auto;font:22px/1.55 Georgia,serif;color:#24352a;padding:0 2px 4px;-webkit-hyphens:none;hyphens:none}
+/* Подсвечена вся фраза, без рамок у отдельных слов: GPT, 26.12.2026. */
+.read-text .ph{border-radius:5px;padding:2px 4px;margin:0 -4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-color .25s}
+.read-text .ph[hidden]{display:none}
+.read-text .ph.now{background:#F8EAC8}
+.read-text .w{border-radius:5px;transition:color .25s,background-color .25s}
+.read-text .w.ok{color:#5f8a5c}
+.read-text .w.try{background:#f1d692}
+.read-text .w.skip{color:#9a927c}
+.read-text .w.seen{color:#6f7a66}
+.read-self{width:100%;min-height:44px;margin-top:6px;border-radius:14px;background:transparent;color:#43604a;font-size:15px;text-decoration:underline;text-underline-offset:3px;flex:none}
+.read-self[hidden]{display:none}
+#read-sheet.silent[data-mode=done] .read-go svg,#read-sheet.silent[data-mode=done] .read-level,#read-sheet[data-mode=self] .read-go svg,#read-sheet[data-mode=self] .read-level,#read-sheet[data-mode=self] .read-privacy{display:none}
+.read-result{flex:1 1 auto;min-height:0;overflow:auto}
+.read-praise{margin:2px 2px 4px;font:500 19px/1.3 Georgia,serif;color:#b94f30}
+.read-next{margin:0 2px 10px;font-size:14px;color:#706956}
+.read-next:empty{display:none}
+.read-parent{margin:0;padding:10px 12px 6px;border-radius:16px;background:#f2ebd9}
+.read-parent h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#706956}
+.read-parent div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #e5dac5;font-size:14px}
+.read-parent div:first-of-type{border-top:0}
+.read-parent dt{color:#4c5a49}
+.read-parent dd{margin:0;font-weight:600;text-align:right;color:#24352a}
+.read-status{display:flex;align-items:center;gap:10px;min-height:30px;margin:8px 2px 6px;font-size:14px;color:#4c5a49}
+.read-level{display:flex;align-items:center;gap:3px;height:20px;flex:none}
+.read-level i{display:block;width:4px;height:5px;border-radius:2px;background:#cfc7b0;transition:height .1s}
+.read-level i.on{background:#43604a}
+.read-go{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:52px;border-radius:18px;background:#43604a;color:#fffbec;font-size:17px;flex:none}
+.read-go:hover{background:#3a5540}
+.read-go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+#read-sheet[data-mode=listen] .read-go{background:#b94f30}
+#read-sheet[data-mode=wait] .read-go{background:#8c9a86;cursor:progress}
+.read-privacy{margin:8px 2px 0;font-size:12px;line-height:1.3;color:#7d7765;text-align:center;flex:none}
+#read-sheet[data-mode=done] .read-privacy{display:none}
+/* Приёмка GPT, 23.12.2026: до чтения — целые строки с многоточием; в конце — низкая карточка, видны задние лапки. */
+#read-sheet[data-mode=idle] .read-text{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.5;padding-bottom:0}
+#read-sheet.hushed[data-mode=idle] .read-status{min-height:12px;margin:0;visibility:hidden}
+#read-sheet[data-mode=idle] .read-level{display:none}
+#read-sheet[data-mode=idle]{max-height:76vh;max-height:76dvh}
+#read-sheet.slept{padding:12px 16px}
+#read-sheet.slept .read-kicker,#read-sheet.slept #read-title,#read-sheet.slept .read-status,#read-sheet.slept .read-self{display:none}
+#read-sheet.slept .read-close{top:8px}
+#read-sheet.slept .read-go svg{display:none}
+#read-sheet.slept .read-praise{margin:0 48px 0 0;font-size:22px;color:#254332}
+#read-sheet.slept .read-next{margin:4px 0 0;font-size:16px;line-height:22px;color:#626653}
+#read-sheet.slept .read-go{min-height:48px;margin-top:12px;background:#3b5743;color:#fff9ec}
+@media(max-height:680px){
+ #read-sheet{padding:12px 14px 10px;max-height:60vh;max-height:60dvh}
+ #read-scene img,#read-scene video{transform:translate(-50%,-3%)}
+ #read-scene::after{transform:translateY(calc(var(--w)*-.0533))}
+ #read-title{font-size:21px;margin-bottom:6px}
+ .read-text{font-size:20px;line-height:1.5}
+ .read-go{min-height:46px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #read-sheet{top:0;left:auto;margin:8px;width:56%;max-width:460px;max-height:calc(100% - 16px)}
+ #read-scene{--w:43vw}
+ #read-scene::after{transform:none}
+ #read-scene img,#read-scene video{left:21.5%;width:43vw;max-width:none;transform:translate(-50%,0)}
+}
+@media(prefers-reduced-motion:reduce){#read-scene,#read-scene img,#read-scene video,.read-text .w{transition:none}}
+/* Полка сказок: настоящие снимки, 26.12.2026 */
+.read-shelf{--n:4;display:flex;gap:6px;flex:none;margin:0 44px 8px -4px;padding:5px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.read-shelf::-webkit-scrollbar{display:none}
+.read-shelf[hidden]{display:none}
+.read-shelf button{flex:none;width:64px;max-width:calc((min(100vw,480px) - 126px)/var(--n) - 3px);height:48px;padding:0;border-radius:12px;overflow:hidden;background:#e5dcc4;opacity:.62;transition:opacity .2s,box-shadow .2s}
+.read-shelf button[aria-pressed=true]{opacity:1;box-shadow:0 0 0 2px #fff9eb,0 0 0 4px #43604a}
+.read-shelf img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.read-kicker:empty{display:none}
+#read-sheet[data-mode=idle] .read-shelf:not([hidden])~#read-title{margin-right:2px}

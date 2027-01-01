@@ -1,0 +1,87 @@
+/* «День с Пряником». Вид — GPT, 24.12.2026. */
+#day{--ink:#173F38;--paper:#FFF3D6;--red:#C6502B;--gold:#F4BA50;--night:#293454;position:absolute;left:0;top:0;right:0;bottom:0;z-index:8;overflow:hidden;background:#1d130b;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none;font:500 20px/1.25 'Segoe UI',Roboto,system-ui,sans-serif}
+#day[hidden]{display:none}
+#day.room .d-line{top:calc(72px + env(safe-area-inset-top))}
+#day.room{background:none;pointer-events:none;touch-action:auto}
+#day.room .d-drag,#day.room .d-touch{pointer-events:auto}
+/* Темнота между сценами: снаружи прошло время */
+.d-media{position:absolute;left:0;top:0;right:0;bottom:0;transition:opacity .7s}
+/* Возвращаемся домой вечером: заставка тёмная, как затемнение перед ней. */
+html.at-evening,.at-evening body,.at-evening main{background:#1d130b!important}
+.at-evening #loading{background:#1d130b!important}
+.at-evening #loading::before{display:none!important}
+#day.dusk .d-media{opacity:0}
+#day.dusk{background:#1d130b;transition:background .7s}
+#day.dusk .d-line{opacity:0}
+#day.quick .d-media,#day.quick.dusk{transition-duration:.24s}
+.d-box{position:absolute;transition:left .6s}
+.d-box>img,.d-box>video{position:absolute;left:0;top:0;right:0;bottom:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.d-box>canvas{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .12s}.d-box>video{opacity:0}.d-box.rolling>video{opacity:1}
+.d-marks,.d-layer{position:absolute;left:0;top:0;right:0;bottom:0}
+.d-layer{pointer-events:none}.d-layer>*{pointer-events:auto}
+.d-marks>*,.d-layer>*{position:absolute;--dx:0px;--dy:0px;transform:translate(-50%,-50%) translate(var(--dx),var(--dy))}
+.d-layer>.d-full{left:0;top:0;width:100%;height:100%;transform:none}
+.d-pass{pointer-events:none!important}
+.d-drag{cursor:grab}.d-drag.held{cursor:grabbing;z-index:9}.d-drag.back{transition:transform .28s cubic-bezier(.3,1.4,.5,1)}
+.d-drag svg{display:block;width:100%;height:100%;pointer-events:none}
+.d-line{position:absolute;left:0;right:0;top:calc(18px + env(safe-area-inset-top));margin:0 auto;width:max-content;max-width:calc(100% - 32px);padding:9px 18px;border-radius:20px;background:var(--paper);box-shadow:0 3px 16px #0b132655;text-align:center;pointer-events:none;z-index:7;color:var(--ink)}
+.d-line:empty{display:none}
+.d-ray{position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;pointer-events:none;z-index:30;background:radial-gradient(circle,rgba(255,236,190,.85),rgba(255,214,140,.35) 38%,rgba(255,200,110,0) 70%);mix-blend-mode:soft-light;filter:brightness(1.6)}
+.d-knob{width:84px;height:84px;border-radius:50%}
+.d-knob.big{width:150px;height:170px}.d-knob.tall{width:220px;height:min(62vh,520px);border-radius:40px}
+/* Кнопка для родителей */
+#day-menu{background:#29291d66}
+.day-on #toy-finder,.day-on #note:empty{display:none!important}
+.day-on footer{pointer-events:none}
+.day-trip>header,.day-trip>footer{visibility:hidden}
+/* Живой вагон */
+#vagon{position:absolute;left:0;top:0;right:0;bottom:0;z-index:20;overflow:hidden;background:#1d130b;touch-action:none;transition:background 1.2s ease-out}
+#vagon canvas{position:absolute;left:0;top:0;right:0;bottom:0;display:block;width:100%;height:100%;opacity:0;transition:opacity 1s ease-in}
+#vagon.go canvas{opacity:1}
+#vagon.dark canvas{opacity:0}
+#vagon.town{background:none;pointer-events:none}
+#vagon p{position:absolute;left:0;right:0;top:31%;margin:0;padding:0 24px;text-align:center;color:#fff3df;font:600 40px/1.25 system-ui,sans-serif;text-shadow:0 1px 3px #10203a,0 0 18px #10203a;opacity:0;transition:opacity .7s;pointer-events:none}
+#vagon.read p{opacity:1}
+
+/* ---------- Дом: три дела. Дизайн GPT, 26.12.2026 ---------- */
+#cards{position:absolute;z-index:6;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:430px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;transition:transform .42s cubic-bezier(.3,.9,.4,1),opacity .3s,visibility 0s}
+#cards[hidden]{display:none!important}
+#cards.away{transform:translateY(calc(100% + 24px));opacity:0;visibility:hidden;transition:transform .25s ease-in,opacity .25s,visibility 0s .25s}
+#cards button{display:block;width:100%;padding:0;overflow:hidden;border-radius:18px;background:#FFF8EA;color:#29483A;box-shadow:0 6px 18px #2b1a0c59;transition:transform .08s;-webkit-user-select:none;user-select:none}
+#cards button:hover{background:#FFF8EA}
+#cards button:active{transform:scale(.96)}
+#cards img{display:block;width:100%;height:76px;aspect-ratio:3/2;object-fit:cover;pointer-events:none}
+#cards span{display:grid;place-items:center;height:32px;font:700 15px/1 'Nunito Sans',Roboto,'Segoe UI',system-ui,sans-serif}
+@media(max-width:344px){#cards{left:10px;right:10px;gap:6px}#cards span{font-size:13px}}
+@media(orientation:landscape) and (max-height:560px){#cards{left:auto;right:calc(12px + env(safe-area-inset-right));bottom:auto;top:50%;width:112px;grid-template-columns:1fr;transform:translateY(-50%)}#cards.away{transform:translate(140%,-50%)}#cards img{aspect-ratio:2/1}#cards span{height:26px;font-size:14px}}
+.day-trip #cards{display:none}
+/* Куда поедем */
+#kuda{position:absolute;left:0;top:0;right:0;bottom:0;z-index:9;display:flex;flex-direction:column;background:#FFF8EA;color:#29483A;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .22s,transform .22s,visibility 0s .22s;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+#kuda.open{opacity:1;visibility:visible;transform:none;transition:opacity .22s,transform .22s}
+#kuda header{position:static;display:flex;align-items:center;gap:6px;padding:0;margin:0 0 14px;background:none;pointer-events:auto}
+#kuda h2{margin:0;font:700 26px/1.1 'Nunito Sans',Roboto,'Segoe UI',system-ui,sans-serif;letter-spacing:-.2px}
+#kuda .k-back{display:grid;place-items:center;width:44px;height:44px;margin-left:-10px;background:none;border:0;border-radius:50%;color:#29483A;backdrop-filter:none}
+#kuda .k-back svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.k-list{display:flex;flex-direction:column;gap:12px;width:100%;max-width:460px;margin:0 auto}
+.k-city{position:relative;display:block;width:100%;padding:0;overflow:hidden;border-radius:22px;height:224px;flex:none;aspect-ratio:358/224;background:#e8dcc4;transition:transform .08s}
+.k-city:active{transform:scale(.98)}
+.k-city img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.k-city::after{content:'';position:absolute;left:0;right:0;bottom:0;height:52%;background:linear-gradient(transparent,rgba(24,18,10,.58))}
+.k-city strong{position:absolute;z-index:1;left:16px;bottom:12px;color:#fff;font:600 23px/1.1 'Nunito Sans',Roboto,'Segoe UI',system-ui,sans-serif;text-shadow:0 1px 6px #1b120899}
+.k-city em{position:absolute;z-index:1;right:10px;top:10px;padding:6px 11px;border-radius:13px;background:#FFF8EA;color:#29483A;font:600 13px/1.1 'Nunito Sans',Roboto,'Segoe UI',system-ui,sans-serif}
+@media(orientation:landscape) and (max-height:560px){.k-list{flex-direction:row;max-width:none}.k-city{flex:1 1 0;max-height:62vh}}
+/* Домой из поездки */
+#day-home{position:absolute;z-index:25;left:14px;top:calc(12px + env(safe-area-inset-top));min-height:40px;padding:0 16px;border-radius:20px;background:#29291d66;border:1px solid #fff8da44;color:#fff9ea;font:600 15px/1 Roboto,'Segoe UI',system-ui,sans-serif;backdrop-filter:blur(14px)}
+#day.room #day-home{display:none}
+.day-care #day.room #day-home{display:block;pointer-events:auto}.day-care>header h1{visibility:hidden}
+#day:not(.room) .d-line{top:calc(64px + env(safe-area-inset-top))}
+/* Для родителей */
+#adults{top:auto;left:0;right:0;bottom:0;width:min(calc(100% - 24px),430px);max-height:calc(100vh - 24px);margin:0 auto calc(12px + env(safe-area-inset-bottom));padding:20px 20px 16px;border:0;border-radius:26px;background:#FFF8EA;color:#29483A;font-size:15px;line-height:1.4;overflow:auto}
+#adults::backdrop{background:#25231d66}
+#adults h2{margin:0 48px 10px 0;font:700 23px/1.15 'Nunito Sans',Roboto,'Segoe UI',system-ui,sans-serif}
+#adults p{margin:0 0 10px}
+#adults .a-close{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;background:#ece4cf;color:#29483A;font-size:24px;line-height:1}
+#adults .a-main{width:100%;min-height:48px;margin:2px 0 12px;border-radius:18px;background:#43604a;color:#fffbec;font-size:16px;font-weight:600}
+#adults .a-ver{margin:4px 0 0;font-size:13px;color:#706956}
+@media(prefers-reduced-motion:reduce){#cards,#cards.away,#kuda{transition:none}}
+@supports(aspect-ratio:1){#cards img,.k-city{height:auto}}

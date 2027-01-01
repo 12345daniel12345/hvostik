@@ -1,0 +1,84 @@
+#city-pass, #city-pass * {box-sizing:border-box}
+#city-pass{inset:0;position:fixed;margin:auto;padding:0;border:0;border-radius:25px;width:min(436px,94vw);max-width:94vw;max-height:94vh;max-height:94dvh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 22px 70px #142b2599;background:#fffaee;color:#203f37;font:15px/1.42 "Segoe UI",system-ui,sans-serif;text-align:left;user-select:text;pointer-events:auto}
+#city-pass::backdrop {background:rgba(10,32,30,.77)}
+#city-pass button,.jt button.cp-family{cursor:pointer;min-height:44px;touch-action:manipulation;font:600 15px/1.27 system-ui,sans-serif;color:#184c40;border:0;background:none;padding:10px 12px}
+#city-pass button:focus-visible,#city-pass input:focus-visible,.jt button.cp-family:focus-visible{outline:3px solid #dc8b23;outline-offset:-2px}
+#city-pass .cp-in{padding:0 20px 19px}
+#city-pass .cp-top{display:flex;align-items:center;justify-content:space-between;background:#fffaee;position:sticky;top:0;padding:6px 10px 4px 20px;z-index:1;font:700 11px system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#62766a}
+#city-pass button.cp-close{padding:0;width:44px;color:#315145;font-size:26px}
+#city-pass h2{font:400 27px/1.08 Georgia,serif;color:#123e35;letter-spacing:-.5px;margin:0 0 13px;outline:none}
+#city-pass p{margin:11px 0}
+#city-pass h3{font:600 17px/1.28 system-ui,sans-serif;margin:18px 0 0}
+#city-pass article{overflow-wrap:anywhere;line-height:1.5}
+#city-pass .cp-city{display:flex;align-items:center;text-align:left;width:100%;margin:11px 0;border-radius:16px;background:#e5eee3;padding:8px}
+#city-pass .cp-city img{object-fit:cover;object-position:50% 41%;width:31%;height:94px;border-radius:12px;margin-right:13px;flex-shrink:0}
+#city-pass .cp-city strong,#city-pass .cp-city small,#city-pass .cp-city b{display:block}
+#city-pass .cp-city strong{font:500 21px/1.06 Georgia,serif}
+#city-pass .cp-city small{font:400 14px/1.2 system-ui,sans-serif;margin:5px 0;color:#3d5c50}
+#city-pass .cp-city b{font-size:15px}
+#city-pass .cp-city:active{background:#c7dfd0}
+#city-pass figure{margin:0;flex:1;position:relative;overflow:hidden;border-radius:14px}
+#city-pass figure img{width:100%;height:clamp(84px,18vh,138px);object-fit:cover;object-position:50% 43%;display:block}
+#city-pass figcaption{position:absolute;bottom:0;left:0;right:0;padding:25px 5px 9px;color:white;text-align:center;font:600 14px/1.2 system-ui,sans-serif;background:linear-gradient(transparent,#092c29dc)}
+#city-pass label{display:block;font-size:14px;font-weight:600}
+#city-pass input:not([type=checkbox]){display:block;width:100%;margin:5px 0 10px;padding:12px;min-height:46px;border:1px solid #90a594;border-radius:13px;color:#163d31;background:#fff;font:16px system-ui,sans-serif;user-select:text}
+#city-pass label.cp-check{display:flex;align-items:flex-start;gap:10px;padding:7px 0;min-height:42px;font:14px/1.33 system-ui,sans-serif;cursor:pointer}
+#city-pass input[type=checkbox]{appearance:auto;flex:0 0 21px;height:21px;margin:0;accent-color:#155447}
+#city-pass button.cp-main,#city-pass button.cp-alt{display:block;border-radius:16px;width:100%;min-height:50px;background:#174e42;color:white;margin:9px 0 0}
+#city-pass button.cp-alt{background:#f5e5c1;color:#24443d}
+#city-pass button.cp-text{display:block;width:100%;margin:3px 0 0;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+#city-pass .cp-docs{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:14px;padding:4px 0}
+#city-pass .cp-docs button{width:auto;padding:6px 0;margin:0;min-height:36px;font-weight:500;font-size:13px}
+#city-pass [role=status]:not(:empty),#city-pass .cp-note{background:#ffedce;color:#803b17;font-size:14px;border-radius:12px;padding:9px 12px;margin:8px 0}
+#city-pass[data-screen=gate] h2{margin-bottom:8px;font-size:25px}
+#city-pass p.cp-intro{font-size:14px;line-height:1.35;margin:0 0 12px}
+#city-pass .cp-sum{display:flex;align-items:center;justify-content:space-between}
+#city-pass .cp-sum label{font-size:18px;line-height:1.23;margin-right:8px}
+#city-pass .cp-sum #cp-answer{flex:0 0 32%;min-width:0;min-height:48px;padding:6px 3px;margin:0;text-align:center;font-weight:600;font-size:23px;letter-spacing:.06em;border:2px solid #688c78;-webkit-user-select:text;font-variant-numeric:tabular-nums}
+#city-pass #cp-answer::placeholder{font-size:16px;font-weight:400;letter-spacing:0;color:#64776d}
+#city-pass #cp-hint[role=status]{margin:0;padding:6px 0;line-height:1.3;color:#395e52;background:transparent}
+#city-pass #cp-hint[data-error=true]{color:#8a3114;font-weight:600}
+#city-pass .cp-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:6px}
+#city-pass .cp-pad button{min-height:50px;padding:4px 2px;border-radius:13px;font-size:22px;background:#e5eee3;color:#123e35;user-select:none;-webkit-user-select:none}
+#city-pass .cp-pad .cp-edit{font-size:14px;background:#f4e7cc}
+#city-pass .cp-pad button:active{background:#b9d6c2;transform:scale(.96)}
+@media(max-height:650px),(max-width:350px){
+  #city-pass[data-screen=gate] .cp-top{padding-top:0;padding-bottom:0}
+  #city-pass[data-screen=gate] .cp-in{padding:0 15px 5px}
+  #city-pass[data-screen=gate] h2{font-size:22px;margin:0 0 6px}
+  #city-pass p.cp-intro{font-size:13px;margin-bottom:7px}
+  #city-pass .cp-sum label{font-size:16px}
+  #city-pass .cp-pad{grid-gap:4px}
+  #city-pass .cp-pad button{min-height:48px}
+  #city-pass[data-screen=gate] button.cp-main{margin-top:6px;min-height:48px}
+  #city-pass[data-screen=gate] button.cp-text{margin-top:0}
+}
+/* Keep the question and submit action together above a phone's open keyboard.
+   The built-in keypad and privacy link are still available by scrolling. */
+@media(max-height:440px){
+  #city-pass[data-screen=gate] .cp-in{display:flex;flex-direction:column}
+  #city-pass[data-screen=gate] h2{font-size:19px}
+  #city-pass[data-screen=gate] button.cp-main{margin:0 0 6px}
+  #city-pass .cp-pad{order:1}
+  #city-pass p.cp-intro{order:2;margin-top:6px}
+  #city-pass[data-screen=gate] button.cp-text{order:3}
+}
+.jt button.cp-family{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;margin:12px auto 0;color:var(--jt-green);background:#e8efe5;border-radius:16px}
+.jt button.cp-family span{font-size:13px;font-weight:400}
+@media(max-width:350px){#city-pass .cp-in{padding:0 14px 15px}#city-pass figcaption{font-size:12px}}
+#front #pairs{font-size:14px;font-weight:650;margin-left:auto;padding:8px 14px}
+@supports not (inset:0){
+  .jt button.jt-btn,#city-pass button,#keepsakes button{-webkit-appearance:none}
+  .jt button.jt-btn:not(.jt-faint):not(.jt-flat){background:#f8e7b5;color:#0a342d;border:2px solid #13483f;opacity:1}
+  #city-pass,#keepsakes,#scene,#loading{top:0;left:0;bottom:0;right:0}
+  #keepsakes,#city-pass{width:94vw;max-width:420px;max-height:94vh;overflow:auto}
+  #city-pass figure img{height:105px}
+  #city-pass figure+figure{margin-left:8px}
+  #city-pass input[type=checkbox]{margin-right:10px}
+  #city-pass .cp-docs button{margin-right:14px}
+  #scene{width:100%;height:100%}
+  #scene ~ header{padding:16px 12px 42px}
+  #scene ~ footer nav{width:100%;max-width:420px;margin-top:5px}
+  #scene ~ footer nav button{font-size:11px}
+  main:only-of-type:not(#home){width:100%}
+}
